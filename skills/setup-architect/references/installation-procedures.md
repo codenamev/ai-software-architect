@@ -99,7 +99,7 @@ mkdir -p .architecture/recalibration
 mkdir -p .architecture/comparisons
 mkdir -p .architecture/agent_docs
 
-# pragmatic_mode.deferral_log in config.yml points at this file
+# Deferred decisions are logged in this file
 [ -f .architecture/deferrals.md ] || cp .architecture/templates/deferrals.md .architecture/deferrals.md
 
 # Git drops empty directories; keep them in the first commit

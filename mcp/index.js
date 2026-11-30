@@ -1020,13 +1020,13 @@ The AI Software Architect framework has been configured with:
 
     // Load or seed the config source text. It is edited as a YAML Document, not
     // a parsed object: config.yml is deliberately self-documenting (100+ comment
-    // lines explaining intensity levels, exemptions, triggers and thresholds),
+    // lines explaining intensity levels, exemptions and triggers),
     // and the success message below tells users to hand-edit it. A
     // yaml.parse()/yaml.stringify() round-trip drops every comment on the first
     // configure call (#26); the Document API rewrites only the scalars this tool
     // touches and writes every other line back as it was. (Known limit: the
     // serializer re-indents a comment block that dangles at the end of a nested
-    // map; the canonical config.yml has none, the 394-line template has a few.)
+    // map, such as the commented-out examples under implementation:.)
     let configSourcePath;
     if (await fs.pathExists(configPath)) {
       configSourcePath = configPath;

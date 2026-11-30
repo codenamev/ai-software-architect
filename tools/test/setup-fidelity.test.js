@@ -67,10 +67,10 @@ describe('Setup fidelity (ADR-016) — setup_architecture end-to-end', () => {
     assert.match(text, /## Coding Influences/);
   });
 
-  it('keeps the implementation: block identical in config.yml and templates/config.yml', async () => {
+  it('keeps templates/config.yml a verbatim copy of config.yml (#94)', async () => {
     const root = path.resolve(import.meta.dirname, '../..');
-    const read = async f => parseYaml(await readFile(path.join(root, f), 'utf8')).implementation;
-    assert.deepStrictEqual(await read('.architecture/config.yml'), await read('.architecture/templates/config.yml'));
+    const read = f => readFile(path.join(root, f), 'utf8');
+    assert.strictEqual(await read('.architecture/templates/config.yml'), await read('.architecture/config.yml'));
   });
 
   it('detects all frameworks (Rails not masked by Express)', async () => {

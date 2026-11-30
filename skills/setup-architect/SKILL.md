@@ -102,7 +102,7 @@ cp "$FRAMEWORK_ROOT/.architecture/principles.md" .architecture/principles.md
 node "$TOOLS_CLI" seed-members "$FRAMEWORK_ROOT/.architecture/members.yml" .architecture/members.yml
 cp "$FRAMEWORK_ROOT/.architecture/config.yml" .architecture/config.yml
 
-# config.yml's pragmatic_mode.deferral_log points here; create it so the
+# Deferred decisions are logged here; create it so the
 # first deferral has somewhere to land.
 [ -f .architecture/deferrals.md ] || cp .architecture/templates/deferrals.md .architecture/deferrals.md
 

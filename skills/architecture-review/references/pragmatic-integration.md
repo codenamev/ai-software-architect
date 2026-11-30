@@ -10,13 +10,9 @@ This document describes how to integrate Pragmatic Enforcer analysis when pragma
 pragmatic_mode:
   enabled: true
   intensity: strict | balanced | lenient
-  applies_to:
-    - reviews
-    - adrs
-    - implementation
 ```
 
-**If `pragmatic_mode.enabled == true` AND `reviews` is in `applies_to`**: Include Pragmatic Enforcer as a reviewer.
+**If `pragmatic_mode.enabled == true`**: Include Pragmatic Enforcer as a reviewer.
 
 ---
 

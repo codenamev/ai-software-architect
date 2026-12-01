@@ -34,6 +34,9 @@ The plugin auto-updates skills, agents, hooks and the MCP server; the project's 
 
 ### Changed
 
+#### `config.yml` no longer ships settings nothing reads (#94)
+Removed from `.architecture/config.yml` and its template: the `review_process`, `adr`, `members`, `templates` and `output` blocks, plus `pragmatic_mode`'s `apply_to`, `thresholds`, `custom_questions`, and every `behavior` key except `track_deferrals`. No runtime code or skill read these keys by name. `agent_docs/reference.md` and the setup comments no longer describe them. `pragmatic-integration.md` also drops its check on `applies_to`, a key the config never had. `templates/config.yml` is now a verbatim copy of `config.yml`, enforced by a test. **Fallback default change:** a config seeded from the template because `config.yml` is missing now starts with `pragmatic_mode.enabled: true`, as normal setup already did. Existing projects are unchanged and can keep the old keys.
+
 #### CI covers Node 26, the Active LTS line (#138)
 Per the [Node.js release schedule](https://github.com/nodejs/Release/blob/main/schedule.json), Node 24 entered maintenance on 2026-10-20 and Node 26 became Active LTS on 2026-10-28, so the `[22, 24]` matrix no longer tested any Active LTS release. `validate-plugin` now runs `[22, 24, 26]`. The `plugin-eval` job moves from Node 24 to 26, superseding the Node 24 pin from #96 below: its comment pins it to the newest line in the `validate-plugin` matrix, so it moves whenever that matrix gains a newer line. `engines.node` stays at `>=22.0.0`: the same schedule supports 22 until 2027-04-30, and raising the floor is a separate call. `codex-tests` keeps its single Node 24 pin because it doesn't test the npm install path. No runtime change for users.
 

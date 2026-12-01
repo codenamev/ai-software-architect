@@ -18,7 +18,7 @@ const PROTECTED_FILES = {
   },
   'config.yml': {
     reason:
-      'config.yml controls operational mode (pragmatic_mode, review_process, ADR rules). Silent edits change framework behavior.',
+      'config.yml controls operational mode (pragmatic_mode) and implementation guidance. Silent edits change framework behavior.',
     workflow:
       'Use the pragmatic-guard skill to toggle pragmatic mode, or update via an ADR for structural config changes.',
   },

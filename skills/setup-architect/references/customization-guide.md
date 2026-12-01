@@ -418,10 +418,6 @@ The framework's behavior is controlled via `.architecture/config.yml`.
 pragmatic_mode:
   enabled: true
   intensity: balanced  # strict | balanced | lenient
-  applies_to:
-    - reviews
-    - adrs
-    - implementation
   exemptions:
     - security
     - compliance

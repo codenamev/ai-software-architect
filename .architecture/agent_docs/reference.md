@@ -270,52 +270,12 @@ pragmatic_mode:
     flexibility_addition: true        # Challenge feature flags, plugin systems
 ```
 
-**Thresholds Configuration:**
-
-```yaml
-pragmatic_mode:
-  thresholds:
-    min_complexity_score: 5           # Challenge if complexity ≥ 5
-    min_necessity_score: 7            # Must be clearly necessary (≥ 7)
-    max_complexity_ratio: 1.5         # Complexity / Necessity must be ≤ 1.5
-```
-
 **Behavioral Configuration:**
 
 ```yaml
 pragmatic_mode:
   behavior:
-    require_justification: true          # Proactive justification required
-    always_propose_alternative: true     # Always suggest simpler option
-    show_cost_of_waiting: true          # Include deferral analysis
-    track_deferrals: true               # Log deferred decisions
-    deferral_log: .architecture/deferrals.md
-```
-
-### Review Process Configuration
-
-```yaml
-review_process:
-  require_all_members: true             # All members must review
-  max_individual_phase_days: 3          # Timeline guidance
-  max_collaborative_phase_days: 2       # Timeline guidance
-```
-
-### ADR Configuration
-
-```yaml
-adr:
-  numbering_format: sequential          # or date-based
-  require_alternatives: true            # Must document alternatives
-  require_validation: true              # Must include validation criteria
-```
-
-### Member Configuration
-
-```yaml
-members:
-  definition_file: members.yml          # Path to members definition
-  allow_dynamic_creation: true          # Can add members during reviews
+    track_deferrals: true               # Log to .architecture/deferrals.md
 ```
 
 ---
@@ -394,11 +354,9 @@ The framework works with any AI assistant that can:
 
 **Issue**: Reviews incomplete or missing perspectives
 - **Check**: All members defined in `.architecture/members.yml`
-- **Check**: `review_process.require_all_members` setting
 
 **Issue**: ADRs not following template
 - **Check**: Template exists at `.architecture/templates/adr-template.md`
-- **Check**: ADR configuration in `.architecture/config.yml`
 
 ### Git and Version Control Issues
 

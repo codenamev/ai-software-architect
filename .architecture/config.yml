@@ -33,23 +33,6 @@ pragmatic_mode:
   # Default: balanced
   intensity: balanced
 
-  # Control which review phases include the Pragmatic Enforcer
-  apply_to:
-    # Include in individual architect reviews
-    individual_reviews: true
-
-    # Include in collaborative discussion phase
-    collaborative_discussions: true
-
-    # Include when planning implementation steps
-    implementation_planning: true
-
-    # Include during ADR (Architecture Decision Record) creation
-    adr_creation: true
-
-    # Include in specific architect reviews (when user asks single architect)
-    specific_reviews: true
-
   # Exemptions: Areas where strict best practices should be maintained
   # regardless of pragmatic mode intensity. The Pragmatic Enforcer will
   # still participate but will not challenge security/compliance requirements.
@@ -101,66 +84,11 @@ pragmatic_mode:
     # Examples: feature flags, plugin systems, configuration frameworks
     flexibility_addition: true
 
-  # Thresholds: Numerical values that help determine when to challenge
-  thresholds:
-    # Minimum complexity score to trigger a challenge (0-10)
-    # Complexity is assessed by: abstraction layers, file count, dependencies, LOC
-    # Default: 5 (challenge moderate to high complexity)
-    min_complexity_score: 5
-
-    # Minimum necessity score to accept without challenge (0-10)
-    # Necessity is assessed by: current requirements, immediate value, cost of deferral
-    # Default: 7 (must be clearly necessary to skip challenge)
-    min_necessity_score: 7
-
-    # Maximum acceptable complexity-to-necessity ratio
-    # If complexity score / necessity score > threshold, challenge strongly
-    # Default: 1.5 (complexity should not exceed necessity by more than 50%)
-    max_complexity_ratio: 1.5
-
   # Behavioral configuration
   behavior:
-    # Require explicit justification for complexity
-    # When true, architects must proactively justify complex solutions
-    require_justification: true
-
-    # Always propose simpler alternative
-    # When true, Pragmatic Enforcer always suggests a simpler approach
-    always_propose_alternative: true
-
-    # Calculate and show cost of waiting
-    # When true, includes analysis of what happens if implementation is deferred
-    show_cost_of_waiting: true
-
     # Track deferred decisions
-    # When true, maintains a log of decisions deferred for future implementation
+    # When true, maintains a log of deferred decisions in .architecture/deferrals.md
     track_deferrals: true
-
-    # Deferral log location
-    deferral_log: .architecture/deferrals.md
-
-  # Question templates: Customize the questions the Pragmatic Enforcer asks
-  # Leave empty to use defaults
-  custom_questions:
-    necessity: []
-      # - "Do we need this right now?"
-      # - "What breaks if we don't implement this?"
-
-    simplicity: []
-      # - "What's the simplest thing that could work?"
-      # - "Can we do this with less code?"
-
-    cost: []
-      # - "What's the cost of implementing this now?"
-      # - "What's the cost of waiting?"
-
-    alternatives: []
-      # - "What if we just...?"
-      # - "Could we use an existing tool?"
-
-    best_practices: []
-      # - "Does this best practice apply to our context?"
-      # - "Is this over-engineering for our scale?"
 
 # ==============================================================================
 # IMPLEMENTATION GUIDANCE
@@ -329,60 +257,6 @@ implementation:
     # Performance influences (when critical: true)
     # influences:
     #   - "Brendan Gregg - Systems Performance"
-
-# ==============================================================================
-# GENERAL CONFIGURATION
-# ==============================================================================
-
-# Review process configuration
-review_process:
-  # Require all members to review before collaborative phase
-  require_all_members: true
-
-  # Maximum time for individual review phase (for planning purposes)
-  max_individual_phase_days: 3
-
-  # Maximum time for collaborative discussion (for planning purposes)
-  max_collaborative_phase_days: 2
-
-# Architecture Decision Record (ADR) configuration
-adr:
-  # Numbering format: sequential | date-based
-  numbering_format: sequential
-
-  # Require alternatives section
-  require_alternatives: true
-
-  # Require validation criteria
-  require_validation: true
-
-# Member configuration
-members:
-  # Path to members.yml file (relative to .architecture)
-  definition_file: members.yml
-
-  # Allow dynamic member creation
-  # When true, new members can be added during reviews if expertise is needed
-  allow_dynamic_creation: true
-
-# Templates configuration
-templates:
-  # Directory containing templates (relative to .architecture)
-  directory: templates
-
-  # Auto-populate template metadata
-  auto_populate_metadata: true
-
-# Output configuration
-output:
-  # Verbosity level: minimal | normal | detailed
-  verbosity: normal
-
-  # Include reasoning in outputs
-  include_reasoning: true
-
-  # Format: markdown | json | yaml
-  format: markdown
 
 # Version tracking
 version:

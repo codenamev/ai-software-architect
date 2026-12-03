@@ -254,6 +254,8 @@ Creates a new Architectural Decision Record with automatic numbering.
 - `supersedes` (string, optional): ID of an existing ADR this one replaces, e.g. `ADR-007`. The new ADR gets `supersedes: ADR-007` in its frontmatter, and in the same call the old ADR gets `status: superseded`, `superseded-by: ADR-XXX`, and a matching Status section. If the target doesn't exist or is already superseded, the call fails and nothing is written.
 - `projectPath` (string, required): Path to your project root directory
 
+There is no `affects` parameter. To have `find_relevant_adrs` and the plugin's pre-edit hook match the ADR by file path, add `affects:` globs to its frontmatter after creation (see the commented line in the ADR template).
+
 **Creates:**
 - `.architecture/decisions/adrs/ADR-XXX-title.md` with sequential numbering
 - An ADR rendered from `.architecture/templates/adr-template.md` (the installed copy, so your customizations apply): Status is set to `Proposed` with the date, and your context, decision, and consequences become the opening paragraph of their sections. Every other `[bracketed]` prompt in the template stays — including the sub-lists inside Decision and Consequences (Positive/Negative/Neutral) and whole sections like Decision Drivers and Alternatives Considered — for you to complete or delete. The tool gives you a scaffold that passes `validate-adr`, not a finished record.

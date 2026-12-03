@@ -19,6 +19,51 @@ describe('parseAdr', () => {
     assert.deepStrictEqual(adr.affects, ['db/**', 'config/database.yml']);
   });
 
+  it('reads affects written as a YAML block list', () => {
+    const adr = parseAdr('ADR-001-postgres.md', madr('accepted',
+      'affects:\n  - db/**\n  # the schema dump too\n  - "config/database.yml"  # quoted\ndecision-makers: [ops]\n'));
+    assert.deepStrictEqual(adr.affects, ['db/**', 'config/database.yml']);
+    const [hit] = findRelevantAdrs([adr], { filePath: 'db/migrate/001_init.rb' });
+    assert.deepStrictEqual(hit.matched, ['affects db/**']);
+  });
+
+  it('does not let a block list swallow the next key', () => {
+    const adr = parseAdr('ADR-001-x.md', madr('superseded', 'superseded-by:\n  - ADR-004\naffects: app/**\n'));
+    assert.deepStrictEqual(adr.supersededBy, ['ADR-004']);
+    assert.deepStrictEqual(adr.affects, ['app/**']);
+  });
+
+  it('keeps a comma inside a block item as part of the glob', () => {
+    const adr = parseAdr('ADR-001-x.md', madr('accepted', 'affects:\n  - src/{api,web}/**\n'));
+    assert.deepStrictEqual(adr.affects, ['src/{api,web}/**']);
+    assert.strictEqual(findRelevantAdrs([adr], { filePath: 'src/web/app.js' }).length, 1);
+    assert.strictEqual(findRelevantAdrs([adr], { filePath: 'src/cli/app.js' }).length, 0);
+  });
+
+  it('opens a block list after a key carrying only a comment, CRLF included', () => {
+    const adr = parseAdr('ADR-001-x.md',
+      madr('accepted', 'affects:   # files this governs\n  - db/**\n').replace(/\n/g, '\r\n'));
+    assert.deepStrictEqual(adr.affects, ['db/**']);
+  });
+
+  it('drops a trailing comment from a flow list (the uncommented template line)', () => {
+    const adr = parseAdr('ADR-001-x.md',
+      madr('accepted', 'affects: [src/payments/**, config/billing.yml]   # files this decision governs\n'));
+    assert.deepStrictEqual(adr.affects, ['src/payments/**', 'config/billing.yml']);
+  });
+
+  it('keeps " #" inside a quoted flow item', () => {
+    const adr = parseAdr('ADR-001-x.md', madr('accepted', 'affects: ["docs/a #b/**", db/**]  # note\n'));
+    assert.deepStrictEqual(adr.affects, ['docs/a #b/**', 'db/**']);
+    const both = parseAdr('ADR-001-x.md', madr('accepted', 'affects: ["docs/a #b/**", "x/**"]\n'));
+    assert.deepStrictEqual(both.affects, ['docs/a #b/**', 'x/**']);
+  });
+
+  it('keeps " #" inside a quoted block item', () => {
+    const adr = parseAdr('ADR-001-x.md', madr('accepted', 'affects:\n  - "docs/a #b/**"\n'));
+    assert.deepStrictEqual(adr.affects, ['docs/a #b/**']);
+  });
+
   it('falls back to a legacy Status section and strips the ADR prefix from the title', () => {
     const adr = parseAdr('ADR-002-x.md', '# ADR-002: Cache layer\n\n## Status\n\n> note\n\nImplemented.\n\n## Context\n');
     assert.strictEqual(adr.title, 'Cache layer');

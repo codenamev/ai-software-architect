@@ -4,6 +4,7 @@ date: YYYY-MM-DD
 decision-makers: [list everyone involved in the decision]
 # supersedes: ADR-NNN      # this ADR replaces ADR-NNN; also set that ADR's status + superseded-by
 # superseded-by: ADR-NNN   # set on an old ADR when a newer one replaces it (with status: superseded)
+# affects: [src/payments/**]  # globs for files this decision governs (flow or block list); see create-adr
 ---
 
 <!--

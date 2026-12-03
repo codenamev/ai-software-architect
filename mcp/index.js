@@ -1615,7 +1615,8 @@ function tokenize(text) {
   return [...seen];
 }
 
-// Minimal glob: `**` spans directories, `*` and `?` stay within one segment.
+// Minimal glob: `**` spans directories, `*` and `?` stay within one segment,
+// `{a,b}` picks one alternative.
 function globToRegExp(glob) {
   let re = '';
   const g = normalizePath(glob);
@@ -1633,6 +1634,11 @@ function globToRegExp(glob) {
       re += '[^/]*';
     } else if (c === '?') {
       re += '[^/]';
+    } else if (c === '{' && g.indexOf('}', i) > i) {
+      // {a,b} alternation, one level, no nesting.
+      const close = g.indexOf('}', i);
+      re += `(?:${g.slice(i + 1, close).split(',').map(alt => globToRegExp(alt).source.slice(1, -1)).join('|')})`;
+      i = close;
     } else {
       re += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
     }
@@ -1648,11 +1654,39 @@ function parseFrontmatter(content) {
   const match = content.match(FRONTMATTER);
   if (!match) return null;
   const fields = {};
+  let blockKey = null;
   for (const line of match[1].split(/\r?\n/)) {
     const field = line.match(/^([A-Za-z][\w-]*):\s*(.*)$/);
-    if (field) fields[field[1].toLowerCase()] = field[2].trim().replace(/^(['"])(.*)\1$/, '$2');
+    if (field) {
+      const key = field[1].toLowerCase();
+      fields[key] = scalar(field[2]);
+      // An empty value may open a YAML block list ("affects:" then "  - db/**").
+      blockKey = fields[key] === '' ? key : null;
+      continue;
+    }
+    const item = blockKey && line.match(/^\s*-\s+(.*)$/);
+    if (item) {
+      // Block items stay an array, so a comma inside one ("src/{a,b}/**")
+      // is never mistaken for a separator.
+      const value = scalar(item[1]);
+      if (value) fields[blockKey] = [...(Array.isArray(fields[blockKey]) ? fields[blockKey] : []), value];
+    } else if (line.trim() && !line.trim().startsWith('#')) {
+      blockKey = null;
+    }
   }
   return fields;
+}
+
+// One YAML scalar: a quoted string verbatim, otherwise the text before any
+// " #" comment ("affects:  # note" is an empty value, not "# note").
+function scalar(raw) {
+  const value = String(raw).trim();
+  // A flow list keeps everything up to its closing bracket, quoted " #" included.
+  const flow = value.match(/^(\[.*\])\s*(?:#.*)?$/);
+  if (flow) return flow[1];
+  const quoted = value.match(/^(['"])(.*)\1\s*(?:#.*)?$/);
+  if (quoted) return quoted[2];
+  return value.replace(/(^|\s+)#.*$/, '').trim();
 }
 
 function sectionStatus(body) {
@@ -1668,12 +1702,14 @@ function sectionStatus(body) {
 
 const STATUSES = ['Draft', 'Proposed', 'Accepted', 'Implemented', 'Deprecated', 'Superseded'];
 function normalizeStatus(raw) {
+  if (Array.isArray(raw)) raw = raw[0];
   if (!raw) return undefined;
   const word = raw.split(/\s+/)[0].replace(/[^A-Za-z]/g, '');
   return STATUSES.find(s => s.toLowerCase() === word.toLowerCase()) || raw;
 }
 
 function list(raw) {
+  if (Array.isArray(raw)) return raw.length ? raw : undefined;
   if (!raw || /^(none|null|~)$/i.test(raw)) return undefined;
   const items = raw.replace(/^\[|\]$/g, '').split(',')
     .map(s => s.trim().replace(/^(['"])(.*)\1$/, '$2'))

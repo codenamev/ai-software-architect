@@ -7,6 +7,10 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+# Least privilege: no job writes to the repo.
+permissions:
+  contents: read
+
 jobs:
   codex-setup-tests:
     runs-on: ubuntu-latest

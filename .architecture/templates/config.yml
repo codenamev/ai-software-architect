@@ -261,7 +261,7 @@ implementation:
 # Version tracking
 version:
   # Current framework version
-  framework_version: "1.6.0"
+  framework_version: "1.7.0"
 
   # Project architecture version (update with each major architecture change)
   architecture_version: "1.0.0"

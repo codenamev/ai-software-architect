@@ -7,7 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-10
+
 ### Added
+
+#### `find_relevant_adrs` MCP tool (#151, #152)
+`create_adr` could write ADRs but nothing could read them back. `find_relevant_adrs(projectPath, query?, filePath?, limit?)` returns ranked ADRs as JSON from the new `tools/lib/adr-index.js`: keyword hits weighted by rarity (title 3x, body 1x), plus a boost when one of an ADR's optional `affects:` globs matches `filePath`. A superseded ADR comes back with `current: false` and `supersededBy`, never as the decision in force. The npm tarball ships `index.js` alone, so the index is mirrored into it between `BEGIN/END adr-index` markers; `tools/test/adr-index-mirror.test.js` fails if the copy drifts from the lib.
+
+#### Advisory pre-edit hook names the ADRs governing a file (#154)
+A `PreToolUse` hook on `Write|Edit` tells the agent which ADRs cover the file it is about to change, using `affects:` glob matches only (a path is not a question, so keyword hits are left out). It is advisory: it always exits 0, and bad input means silence, never a blocked edit. Superseded ADRs are listed with a pointer to their successor.
+
+#### Two-way ADR supersession (#148, #149, #150)
+`Superseded` was a valid status that nothing wrote and nothing checked. `validate-adr` now cross-checks MADR frontmatter: `supersedes: ADR-NNN` requires the target to carry `superseded-by:` back and `status: superseded`, and the reverse. MCP `create_adr` takes an optional `supersedes: "ADR-NNN"` and writes both halves in one call; the target is resolved and rewritten in memory first, so a missing or already-superseded target fails the call with nothing written. The `create-adr` skill, ADR template and workflows doc write the same two-way link.
 
 #### Unresolved assumptions in `architecture-review` (#122, N3)
 A review had places for what members disagreed on (Trade-offs) and what one member suspected on thin evidence (Low-confidence findings), but none for what every member took for granted and nobody could check: the expected load, the caller nobody named, the constraint that may no longer hold. Those assumptions stayed inside individual concerns, so when one turned out false there was no list of the findings to revisit. The reviewer dispatch prompt in `skills/architecture-review/SKILL.md` now asks each member for a required "Unresolved assumptions" section (the assumption, the concern it supports, the evidence that would settle it), and new step 6.6 merges them into an **Unresolved assumptions** appendix in `assets/review-template.md`, with a matching appendix F in the installed `.architecture/templates/review-template.md`. Assumptions carry no severity, skip the challenge round, and never enter the prioritized lists; the orchestrator records them and does not settle them. The installed template's appendix F tells each reviewer to list their own assumptions, so reviews written by hand or through Codex or Cursor get the section without the skill. Existing projects: the plugin skill picks up the new section on its next update; a project's own `.architecture/templates/review-template.md` gains appendix F only when templates are refreshed (see "Update Core Files" in `UPGRADE.md`), and until then the old template keeps working without it. Reviews written before the section existed stay valid. Markdown only, no runtime change.
@@ -32,7 +43,31 @@ The plugin auto-updates skills, agents, hooks and the MCP server; the project's 
 #### Behavioral fields for reviewer personas (#35)
 `members.yml` members accept three optional fields — `silent_checklist`, `blocking_criteria`, and `signature_tradeoff` — that `tools/lib/subagent-generator.js` renders as `## Silent checklist`, `## Blocking criteria`, and `## Signature trade-off` sections in the generated agent. Checklist and criteria items may be plain strings or `{ text, motivated_by }` objects; the provenance renders inline so a question can be audited (and later retired) rather than accumulating on vibes. Members that set none of the fields generate byte-identical output, so existing `.architecture/members.yml` files keep working. All eight bundled personas now carry the fields: the Security Specialist's worked example landed first, and the other seven were authored in a separate PR so the content could be judged on its own. Each `motivated_by` names the ADR, issue, or log entry that earned the question its place (ADR-002, 003, 005, 006, 008, 009, 013, 014, 015, 016; #30; #41; the deferrals log), so a question with no such source is deliberately marked as one.
 
+#### Per-finding confidence, location dedup, and a low-confidence appendix in `architecture-review` (#66)
+Every concern a reviewer subagent returns now carries a `confidence` (0.0-1.0) next to its severity, with the prompt spelling out what the number means (0.9+ is verified in the code, 0.5 or below is inferred). Before the cross-cut analysis, the orchestrator merges concerns from different members that point at the same location and describe the same problem into one finding (highest severity, highest confidence, every raiser listed), and moves anything below 0.7 that only one member raised into a "Low-confidence findings" appendix. Nothing is deleted: each member's verbatim section keeps every concern, and the appendix keeps the rest for the maintainer to promote or dismiss. The executive summary, cross-cutting themes, and prioritized list are built from the filtered set, so a finding eight personas raised counts once, with the count as the signal. Both review templates gain the appendix; the skill's template also gains the confidence field on concerns and a "Raised by" line on consolidated areas.
+
+#### Per-member `model`, `effort` and `color` in `members.yml` (#67)
+`tools/lib/subagent-generator.js` renders three optional member fields into the generated agent frontmatter: `model`, `effort` and `color`, Claude Code's own subagent keys. Before this, every generated reviewer inherited the session model and effort with no supported way to give one persona a deeper (or cheaper) pass, since the generator overwrites hand edits. The fields are validated at generation time (`effort` must be one of `low`, `medium`, `high`, `xhigh`, `max`) and render only when set: every shipped persona leaves them unset, so `agents/*.md` are byte-identical and cost stays the user's choice. Documented in the setup-architect customization guide.
+
+#### Protocol-level smoke test for the MCP server (`mcp/test/protocol-smoke.test.js`)
+The existing suite reaches `ArchitectureServer` by importing the class, which never resolves `@modelcontextprotocol/sdk` — `mcp/index.js` loads it through dynamic `import()` inside `_initServer()`/`run()`. The SDK, the request handlers, the advertised tool schemas, the stdio transport and the entrypoint therefore had no coverage. The new tests spawn the server over a real stdio transport and assert the handshake, the exact tool set, schema well-formedness, a `tools/call` round-trip, and startup through a symlinked bin. Wired into the `validate-plugin` CI job.
+
 ### Changed
+
+#### ADRs use MADR 4.0 frontmatter as their base (#131)
+`adr-template.md` opens with `status` / `date` / `decision-makers` frontmatter, and the validator accepts it instead of rejecting it. An ADR needs a status from frontmatter, from `## Status`, or both; when both are present they must agree. `## Status` keeps its case-sensitive check, so existing ADRs validate exactly as before.
+
+#### `.mcp.json` pins the MCP server version (#83, #130)
+The plugin's `.mcp.json` now runs `npx -y ai-software-architect@<version>` instead of whatever npm serves as latest, so a plugin release and the server it starts move together. `version-check` fails if the pin drifts from `mcp/package.json` or is dropped.
+
+#### `setup-architect` seeds a project-clean `members.yml` (#147)
+Setup used to copy the framework's own roster, whose checklist items cite ADRs and issues (`motivated_by: "ADR-016; ..."`) that do not exist in the user's repo. `node tools/cli.js seed-members <src> <dest>` now strips that provenance line by line, keeping comments and layout, and the skill calls it instead of `cp`.
+
+#### npm tarball contents are an explicit allowlist (#89)
+`mcp/package.json` gains `files: ["index.js", "README.md"]`, and `mcp/test/pack-contents.test.js` asserts the exact shipped set, so a stray fixture or tarball cannot reach npm silently. The published contents are unchanged.
+
+#### CI workflows run with a read-only `GITHUB_TOKEN` (#160)
+Both workflows declare top-level `permissions: contents: read`. No job writes to the repo, and the `plugin-eval` job runs Claude Code with Bash/Write/Edit in a checkout that persists the token.
 
 #### `config.yml` no longer ships settings nothing reads (#94)
 Removed from `.architecture/config.yml` and its template: the `review_process`, `adr`, `members`, `templates` and `output` blocks, plus `pragmatic_mode`'s `apply_to`, `thresholds`, `custom_questions`, and every `behavior` key except `track_deferrals`. No runtime code or skill read these keys by name. `agent_docs/reference.md` and the setup comments no longer describe them. `pragmatic-integration.md` also drops its check on `applies_to`, a key the config never had. `templates/config.yml` is now a verbatim copy of `config.yml`, enforced by a test. **Fallback default change:** a config seeded from the template because `config.yml` is missing now starts with `pragmatic_mode.enabled: true`, as normal setup already did. Existing projects are unchanged and can keep the old keys.
@@ -67,6 +102,15 @@ The six tool registrations in `mcp/index.js` moved from the low-level `Server` +
 Observable wire changes, for anyone driving the server by hand: schema violations and unknown tool names are still returned as `isError: true` text (the SDK wraps its own `McpError` that way), but the message is now the SDK's `MCP error -32602: ...` rather than `Error: Unknown tool: ...`, and the advertised schemas gain `additionalProperties: false` and a `$schema` key. Tool bodies are unchanged. `zod` becomes a direct dependency (it was already installed transitively by the SDK). Three enforcement tests added to `mcp/test/protocol-smoke.test.js`.
 
 ### Fixed
+
+#### `get_implementation_guidance` crashed on an empty `config.yml` (#134)
+An empty or comment-only `config.yml` parses to `null`, and the tool threw `TypeError` instead of returning its "not configured" message. The parse now defaults to `{}`.
+
+#### `setup-architect` failed on a fresh project and left gaps (#143)
+Step 3 copied files into `.architecture/` before creating it, so the first `cp` failed in any project without the directory. Directories now come first. Setup also seeds `.architecture/deferrals.md` (which `config.yml` points at but nothing created) and drops a `.gitkeep` into empty directories so they survive the first commit. The skill's scope note now admits it also writes `CLAUDE.md` and `.coding-assistants/`.
+
+#### Dependency advisories in `mcp/` (#137, #160)
+Lockfile-only refreshes, all transitive through `@modelcontextprotocol/sdk` and inside its declared ranges: body-parser (high, DoS), hono / @hono/node-server, fast-uri, ip-address and qs (#137), and cross-spawn 7.0.6 → 7.1.2 (critical, Windows-only, in SDK client code the server never imports; #160). `npm audit` in `mcp/` and `tools/` reports 0 vulnerabilities. The npm package does not ship a lockfile, so a fresh `npx` install already resolves these from the ranges.
 
 #### `affects:` written as a YAML block list was silently dropped
 The ADR index read frontmatter lists only in flow form (`affects: [db/**]`). The block form most YAML writers produce (`affects:` followed by `  - db/**` lines) parsed as an empty value, so the pre-edit hook and `find_relevant_adrs` / `find-adrs` never matched those ADRs by path, with no error. `tools/lib/adr-index.js` (and its mirror in `mcp/index.js`) now reads block lists for `affects`, `supersedes` and `superseded-by`, keeps each block item whole, matches `{a,b}` alternation in globs (so `src/{api,web}/**` works), and drops trailing ` # comments` from values, so `affects:  # note` still opens a block list and an uncommented template line keeps its globs clean. A comma inside a flow-form item still splits it; use the block form for brace globs. The field was also documented nowhere a writer would see it: the ADR template now carries a commented `affects:` line, `create-adr` step 6 and the ADR workflow doc say when and how to fill it in, and the MCP README says `create_adr` takes no `affects` parameter, so add it to the file afterward. Existing ADRs need no change.
@@ -119,17 +163,6 @@ The manual eval job's `setup-node` step referenced `matrix.node-version` in a jo
 
 #### `@types/node` devDependency in `mcp/` (#57)
 `mcp/package.json` carried `@types/node` as its only devDependency. Nothing consumed it: the package is one ESM file plus `node --test`, with no `.ts`, no `tsconfig.json`, no `// @ts-check`, and no type-check step in any script or workflow. What it did produce was a Dependabot PR on nearly every cycle (DefinitelyTyped republishes it roughly weekly). Editors still get Node IntelliSense through automatic type acquisition, which never needed the package.json entry. Removed from `package.json` and `package-lock.json`; shipped code and the protocol smoke suite are unaffected.
-
-### Added
-
-#### Per-finding confidence, location dedup, and a low-confidence appendix in `architecture-review` (#66)
-Every concern a reviewer subagent returns now carries a `confidence` (0.0-1.0) next to its severity, with the prompt spelling out what the number means (0.9+ is verified in the code, 0.5 or below is inferred). Before the cross-cut analysis, the orchestrator merges concerns from different members that point at the same location and describe the same problem into one finding (highest severity, highest confidence, every raiser listed), and moves anything below 0.7 that only one member raised into a "Low-confidence findings" appendix. Nothing is deleted: each member's verbatim section keeps every concern, and the appendix keeps the rest for the maintainer to promote or dismiss. The executive summary, cross-cutting themes, and prioritized list are built from the filtered set, so a finding eight personas raised counts once, with the count as the signal. Both review templates gain the appendix; the skill's template also gains the confidence field on concerns and a "Raised by" line on consolidated areas.
-
-#### Per-member `model`, `effort` and `color` in `members.yml` (#67)
-`tools/lib/subagent-generator.js` renders three optional member fields into the generated agent frontmatter: `model`, `effort` and `color`, Claude Code's own subagent keys. Before this, every generated reviewer inherited the session model and effort with no supported way to give one persona a deeper (or cheaper) pass, since the generator overwrites hand edits. The fields are validated at generation time (`effort` must be one of `low`, `medium`, `high`, `xhigh`, `max`) and render only when set: every shipped persona leaves them unset, so `agents/*.md` are byte-identical and cost stays the user's choice. Documented in the setup-architect customization guide.
-
-#### Protocol-level smoke test for the MCP server (`mcp/test/protocol-smoke.test.js`)
-The existing suite reaches `ArchitectureServer` by importing the class, which never resolves `@modelcontextprotocol/sdk` — `mcp/index.js` loads it through dynamic `import()` inside `_initServer()`/`run()`. The SDK, the request handlers, the advertised tool schemas, the stdio transport and the entrypoint therefore had no coverage. The new tests spawn the server over a real stdio transport and assert the handshake, the exact tool set, schema well-formedness, a `tools/call` round-trip, and startup through a symlinked bin. Wired into the `validate-plugin` CI job.
 
 ## [1.6.0] - 2026-06-16
 

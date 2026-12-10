@@ -104,7 +104,7 @@ export class ArchitectureServer {
     const { z } = await import("zod");
 
     this.server = new McpServer(
-      { name: "ai-software-architect", version: "1.6.0" },
+      { name: "ai-software-architect", version: "1.7.0" },
       { capabilities: { tools: {} } }
     );
     this.server.server.onerror = (error) => console.error("[MCP Error]", error);

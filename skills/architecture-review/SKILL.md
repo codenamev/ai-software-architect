@@ -38,6 +38,8 @@ Also read `.architecture/principles.md`. It is the project's recorded constituti
 
 For broad reviews, an initial scan helps the orchestrator give every subagent a shared starting context. Use `Glob`, `Grep`, and `Bash(git:*)` (e.g., `git log --oneline -20`, `git diff main...HEAD --stat`) to assemble a short brief: target description, recent activity, key files. Keep this brief under ~500 tokens — it's a shared header, not a review.
 
+The brief carries facts only: what the target is, which files it touches, what changed recently. The isolation rules in step 4 apply to it in full.
+
 If the review target is narrow (a single feature or ADR), this step can be skipped.
 
 ### 4. Dispatch subagents in parallel
@@ -51,6 +53,12 @@ Agent({
   prompt: <see template below>
 })
 ```
+
+**Keep reviewers independent.** These rules apply whether or not step 3 ran:
+
+- **`<target>` and the brief carry facts, not suspicions.** `<target>` names what is reviewed ("the cache layer", "ADR-007", "the `auth/` module"). Neither it nor the brief carries any conclusion about what is wrong, whether yours or the user's: "review the cache layer, we think it's leaking" goes out as "the cache layer". One hypothesis in the prompt lands in every reviewer, and the agreement it produces is not independent, which defeats step 5's challenge round and step 6's treatment of multi-member agreement as evidence. If the user named a suspected problem, hold it until the reviews are back and fill the executive summary's **User-suspected issue** line with whether any member raised it unprompted (step 7). That answer is worth more than a review that was told where to look.
+- **Dispatch each member by its named `subagent_type`, here and in step 5.** A named subagent starts from its own agent file and the prompt below, not from this conversation. Never use a fork (`subagent_type: "fork"`, which copies this whole conversation into the reviewer, user suspicions included; not to be confused with the isolated `context: fork` that ADR-012 and ADR-013 describe). Never use a general-purpose agent either: it would review without the member's persona.
+- **If a member's subagent is missing**, stop and tell the user to regenerate the team (`node tools/cli.js generate-subagents`, or reinstall the plugin) rather than improvising a stand-in.
 
 **Prompt template** (used for every subagent — vary only the `<target>`, the optional shared brief, and the principles block):
 
@@ -166,7 +174,7 @@ Then build the consolidated review from the filtered set and the post-challenge 
 
 Use [the review template](assets/review-template.md). Key sections:
 
-- Executive summary (3-5 sentences, overall assessment + top concerns)
+- Executive summary (3-5 sentences, overall assessment + top concerns, plus the User-suspected issue line from step 4)
 - Individual member reviews (verbatim from step 6.4)
 - Challenges (from step 5: every critical/high finding with its challenger and outcome, rebuttals verbatim)
 - Principle conflicts and proposed principle changes (from step 6.5)

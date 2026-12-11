@@ -89,7 +89,7 @@ All skills now restrict tool access via `allowed-tools` frontmatter following pr
 | `list-members` | `Read` | Only reads members.yml |
 | `architecture-status` | `Read,Glob,Grep` | Reads files and searches for patterns |
 | `find-adrs` | `Read,Bash(node:*),Bash(find:*)` | Locates and runs `tools/cli.js find-adrs`, then reads the matched ADRs |
-| `create-adr` | `Read,Write,Bash(ls:*,grep:*)` | Reads templates, writes ADRs, scans for numbering |
+| `create-adr` | `Read,Write,Edit,Glob,Grep,Bash(ls:*),Bash(node:*),Bash(find:*)` | Reads templates, writes ADRs, scans for numbering, runs `find-adrs` for overlap (step 1.5), edits a superseded ADR |
 | `specialist-review` | `Read,Write,Glob,Grep` | Reads code, writes reviews, searches |
 | `architecture-review` | `Read,Write,Glob,Grep,Bash(git:*)` | Full review capabilities + git status |
 | `pragmatic-guard` | `Read,Edit` | Reads config, edits to enable mode |

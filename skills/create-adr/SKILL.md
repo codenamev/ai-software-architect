@@ -1,7 +1,7 @@
 ---
 name: create-adr
 description: Creates a NEW Architectural Decision Record (ADR) documenting a specific architectural decision. Use when the user requests "Create ADR for [topic]", "Document decision about [topic]", "Write ADR for [choice]", or when documenting technology choices, patterns, or architectural approaches. Do NOT use for reviews (use architecture-review or specialist-review), finding existing ADRs on a topic (use find-adrs), ADR counts (use architecture-status), or general documentation.
-allowed-tools: Read,Write,Edit,Glob,Grep,Bash(ls:*)
+allowed-tools: Read,Write,Edit,Glob,Grep,Bash(ls:*),Bash(node:*),Bash(find:*)
 disable-model-invocation: true
 ---
 
@@ -20,6 +20,32 @@ Ask if needed:
 - Does this replace an existing ADR? If so, which one (`ADR-NNN`)?
 
 Then read `.architecture/principles.md` if it exists. The decision is written against it in step 6.
+
+### 1.5 Check for an Existing Decision
+Skip this step if `.architecture/decisions/adrs/` is missing or empty.
+
+Otherwise, search the existing ADRs for the decision from step 1 before drafting anything. Use the same CLI as the `find-adrs` skill:
+
+```bash
+TOOLS_CLI=""
+if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ] && [ -f "$CLAUDE_PLUGIN_ROOT/tools/cli.js" ]; then
+  TOOLS_CLI="$CLAUDE_PLUGIN_ROOT/tools/cli.js"
+else
+  TOOLS_CLI=$(find ~/.claude/plugins -type f -name cli.js -path '*ai-software-architect/tools/*' 2>/dev/null | head -1)
+fi
+node "$TOOLS_CLI" find-adrs --project . --query "<the decision, in a few words>" --json
+```
+
+**No CLI found** (manual install without the plugin): list `.architecture/decisions/adrs/`, read the titles and statuses, and judge the overlap by hand.
+
+A keyword match is not an overlap. Read the top results before deciding one covers this decision. Skip results with `current: false`: they're superseded, so check their `supersededBy` ADR instead.
+
+If an ADR already covers the decision, show the user `ADR-NNN: <title>` and its status, and ask which of these applies:
+- **Supersedes**: the new ADR replaces it. Record `supersedes: ADR-NNN` (steps 6 and 7).
+- **Refines**: the old decision stands and the new ADR narrows or extends it. Cite the old ADR under References; don't mark it superseded.
+- **Already decided**: no new ADR is needed. Stop and point the user to the existing one.
+
+If the user already named the ADR this one replaces in step 1, confirm it appears in the results and move on. If nothing covers the decision, continue without comment.
 
 ### 2. Generate ADR Number
 ```bash
@@ -122,7 +148,7 @@ Next Steps:
 ## Related Skills
 
 **Before Creating ADR**:
-- "Which ADRs cover [topic]?" - Find a decision that already covers this, or one the new ADR supersedes
+- "Which ADRs cover [topic]?" - Browse related decisions first (step 1.5 runs the same search automatically)
 - "What's our architecture status?" - Check existing ADRs to avoid duplication
 - "List architecture members" - See who should review the decision
 

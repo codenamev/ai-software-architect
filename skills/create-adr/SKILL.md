@@ -22,9 +22,9 @@ Ask if needed:
 Then read `.architecture/principles.md` if it exists. The decision is written against it in step 6.
 
 ### 1.5 Check for an Existing Decision
-Skip this step if `.architecture/decisions/adrs/` is missing or empty.
+Skip this step if `.architecture/decisions/adrs/` holds no `ADR-*.md` files (a fresh install, or only a `.gitkeep`).
 
-Otherwise, search the existing ADRs for the decision from step 1 before drafting anything. Use the same CLI as the `find-adrs` skill:
+Otherwise, search the existing ADRs for the decision from step 1 before drafting anything. The lookup is the same one the `find-adrs` skill uses:
 
 ```bash
 TOOLS_CLI=""
@@ -33,19 +33,26 @@ if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ] && [ -f "$CLAUDE_PLUGIN_ROOT/tools/cli.js" ]
 else
   TOOLS_CLI=$(find ~/.claude/plugins -type f -name cli.js -path '*ai-software-architect/tools/*' 2>/dev/null | head -1)
 fi
-node "$TOOLS_CLI" find-adrs --project . --query "<the decision, in a few words>" --json
+if [ -n "$TOOLS_CLI" ]; then
+  node "$TOOLS_CLI" find-adrs --project . --query "<the decision, in a few words>" --json
+else
+  echo "NO_CLI"
+fi
 ```
 
-**No CLI found** (manual install without the plugin): list `.architecture/decisions/adrs/`, read the titles and statuses, and judge the overlap by hand.
+**Read by hand instead** if the block prints `NO_CLI`, `node` is missing, or the command fails for any reason (a manual install without the plugin has no CLI). List `.architecture/decisions/adrs/`, read the titles and statuses, and judge the overlap yourself. A failed search never means "nothing overlaps".
 
-A keyword match is not an overlap. Read the top results before deciding one covers this decision. Skip results with `current: false`: they're superseded, so check their `supersededBy` ADR instead.
+Treat the results as leads, not verdicts:
+- Read the top results before deciding that one covers this decision. Sharing keywords or a topic isn't enough. It has to settle the same question.
+- For a result with `current: false`, read the ADR(s) named in its `supersededBy` and judge against them. A superseded ADR is never the decision in force.
+- If the user named the ADR being replaced in step 1, read that ADR directly even if the search missed it, and don't ask about it again.
 
-If an ADR already covers the decision, show the user `ADR-NNN: <title>` and its status, and ask which of these applies:
+Only when an ADR settles the same question, show the user `ADR-NNN: <title>` and its status, and ask which of these applies:
 - **Supersedes**: the new ADR replaces it. Record `supersedes: ADR-NNN` (steps 6 and 7).
 - **Refines**: the old decision stands and the new ADR narrows or extends it. Cite the old ADR under References; don't mark it superseded.
 - **Already decided**: no new ADR is needed. Stop and point the user to the existing one.
 
-If the user already named the ADR this one replaces in step 1, confirm it appears in the results and move on. If nothing covers the decision, continue without comment.
+If nothing settles the same question, continue to step 2 without comment.
 
 ### 2. Generate ADR Number
 ```bash
@@ -148,7 +155,7 @@ Next Steps:
 ## Related Skills
 
 **Before Creating ADR**:
-- "Which ADRs cover [topic]?" - Browse related decisions first (step 1.5 runs the same search automatically)
+- "Which ADRs cover [topic]?" - Browse related decisions first (step 1.5 runs the same search whenever ADRs exist)
 - "What's our architecture status?" - Check existing ADRs to avoid duplication
 - "List architecture members" - See who should review the decision
 

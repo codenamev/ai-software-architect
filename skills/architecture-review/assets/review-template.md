@@ -10,6 +10,8 @@
 
 **Overall Assessment**: Strong | Adequate | Needs Improvement
 
+**User-suspected issue**: [What the user suspected, and whether a member raised it unprompted: "raised by <members>" / "not raised" / "n/a" when the user named nothing]
+
 **Key Findings**:
 - [Finding 1 - Most significant discovery]
 - [Finding 2 - Second most significant]

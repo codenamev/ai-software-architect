@@ -7,9 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.7.0] - 2026-12-10
+## [1.7.0] - 2026-12-17
 
 ### Added
+
+#### `create-adr` checks for an existing decision before drafting (#163, F1)
+Step 1 asked "Does this replace an existing ADR?" and relied on the user's memory for the answer, while `find-adrs` sat one skill over and never ran. New step 1.5 in `skills/create-adr/SKILL.md` runs `find-adrs --query` on the decision, using the same CLI lookup and the same read-by-hand fallback when there's no CLI. If a current ADR covers the topic, the skill shows it and asks whether the new ADR supersedes it, refines it, or isn't needed. Superseded results are judged by their successor, a keyword hit only counts once the ADR has been read and settles the same question, and an ADR the user already named is read directly instead of asked about twice. A directory with no ADRs skips the step, and a missing CLI, a missing `node`, or a failed command falls back to reading by hand rather than to "nothing overlaps". `allowed-tools` gains `Bash(node:*)` and `Bash(find:*)`, the two that `find-adrs` already uses. Markdown only, no runtime change.
 
 #### `find_relevant_adrs` MCP tool (#151, #152)
 `create_adr` could write ADRs but nothing could read them back. `find_relevant_adrs(projectPath, query?, filePath?, limit?)` returns ranked ADRs as JSON from the new `tools/lib/adr-index.js`: keyword hits weighted by rarity (title 3x, body 1x), plus a boost when one of an ADR's optional `affects:` globs matches `filePath`. A superseded ADR comes back with `current: false` and `supersededBy`, never as the decision in force. The npm tarball ships `index.js` alone, so the index is mirrored into it between `BEGIN/END adr-index` markers; `tools/test/adr-index-mirror.test.js` fails if the copy drifts from the lib.
@@ -53,6 +56,9 @@ Every concern a reviewer subagent returns now carries a `confidence` (0.0-1.0) n
 The existing suite reaches `ArchitectureServer` by importing the class, which never resolves `@modelcontextprotocol/sdk` — `mcp/index.js` loads it through dynamic `import()` inside `_initServer()`/`run()`. The SDK, the request handlers, the advertised tool schemas, the stdio transport and the entrypoint therefore had no coverage. The new tests spawn the server over a real stdio transport and assert the handshake, the exact tool set, schema well-formedness, a `tools/call` round-trip, and startup through a symlinked bin. Wired into the `validate-plugin` CI job.
 
 ### Changed
+
+#### `architecture-review` keeps reviewers independent (#162, #142 E1)
+Agreement between members counts as evidence (step 6), but the orchestrator carried the user's own suspicions into every reviewer through the shared brief and `<target>`, so some of that agreement was priming. Step 4 of `skills/architecture-review/SKILL.md` now passes facts only: a suspected problem the user named is held back, and the review records whether any member raised it unprompted (a new **User-suspected issue** line in the executive summary and `assets/review-template.md`). Every member is dispatched by its named `subagent_type`, never as a fork or a general-purpose agent, and a missing member subagent stops the review with a pointer to `generate-subagents` instead of an improvised stand-in. Markdown only, no runtime change.
 
 #### ADRs use MADR 4.0 frontmatter as their base (#131)
 `adr-template.md` opens with `status` / `date` / `decision-makers` frontmatter, and the validator accepts it instead of rejecting it. An ADR needs a status from frontmatter, from `## Status`, or both; when both are present they must agree. `## Status` keeps its case-sensitive check, so existing ADRs validate exactly as before.

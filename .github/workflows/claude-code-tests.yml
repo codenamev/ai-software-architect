@@ -230,7 +230,7 @@ jobs:
             --model claude-sonnet-5 \
             --judge-model claude-haiku-4-5 \
             --threshold 0.8 \
-            --max-cost-usd 3 \
+            --max-cost-usd 7 \
             --json evals/results/last.json \
             --report evals/results/report.html \
             --no-publish

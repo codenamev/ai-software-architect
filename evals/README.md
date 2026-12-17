@@ -27,7 +27,7 @@ needs a sandbox backend: macOS has one, Linux needs `bubblewrap` + `socat`):
 
 ```bash
 claude plugin eval . --trust-plugin --scaffold --allow-tools Write Edit Bash \
-  --ablation with-without --threshold 0.8 --max-cost-usd 3 --no-publish
+  --ablation with-without --threshold 0.8 --max-cost-usd 7 --no-publish
 ```
 
 In CI it runs as the `plugin-eval` job of `claude-code-tests.yml`, `workflow_dispatch`

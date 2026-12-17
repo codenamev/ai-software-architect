@@ -120,8 +120,10 @@ The other five tools read the project's own `.architecture/` once setup has crea
 ### Which directories the tools may use
 
 Every tool takes a `projectPath`, and the model chooses it, so the server only
-accepts an absolute path to an existing directory inside one of its allowed
-roots, compared by real path so a symlink cannot step outside:
+accepts a path to an existing directory inside one of its allowed roots,
+compared by real path so a symlink cannot step outside. A relative path such
+as `.` is resolved against the directory the server was started in, then held
+to the same rule:
 
 - the directory the server was started in (Claude Code and the plugin start it
   in your project), plus
@@ -263,7 +265,7 @@ Sets up the AI Software Architect framework in your project with full customizat
 6. **Documentation** - Installs the canonical templates and customized principles
 
 **Parameters:**
-- `projectPath` (string, required): Absolute path to your project root directory (see [Which directories the tools may use](#which-directories-the-tools-may-use))
+- `projectPath` (string, required): Path to your project root directory (see [Which directories the tools may use](#which-directories-the-tools-may-use))
 
 **Where the framework comes from:** the server installs from a framework tree it locates before writing anything, in this order: `CLAUDE_PLUGIN_ROOT` if set, the checkout the server itself runs from, then the installed plugin under `~/.claude/plugins` (versions Claude Code has marked orphaned after an update are skipped). A candidate must carry `.architecture/templates/adr-template.md` and its `tools/lib/subagent-generator.js` and `tools/lib/roster-seeding.js` must load; one that fails is skipped in favour of the next, and the tool reports which ones were incomplete only when no complete tree exists. When the server runs from the npm package (the plugin's `.mcp.json`, `npx -y ai-software-architect`) the package has no framework tree of its own, so the installed plugin is the source. If no tree is found, or none is complete, the tool returns an error with install instructions and leaves the project untouched. The report starts with a `Framework source:` line naming the tree that was used.
 
@@ -290,7 +292,7 @@ Creates a new Architectural Decision Record with automatic numbering.
 - `consequences` (string, required): Consequences of this decision
 - `supersedes` (string, optional): ID of an existing ADR this one replaces, e.g. `ADR-007`. The new ADR gets `supersedes: ADR-007` in its frontmatter, and in the same call the old ADR gets `status: superseded`, `superseded-by: ADR-XXX`, and a matching Status section. If the target doesn't exist or is already superseded, the call fails and nothing is written.
 - `affects` (string[], optional): Project-relative globs for the files this decision governs, e.g. `["src/payments/**", "config/billing.yml"]`. They are written to the new ADR's frontmatter as an `affects:` block list (one `  - glob` line each, single-quoted when YAML needs it, as for `**/*.sql`), so `find_relevant_adrs` and the plugin's pre-edit hook match the ADR by file path. Brace globs like `src/{api,web}/**` work. Entries must be non-blank and may not contain line breaks or quote characters; at most 50. An empty list writes nothing.
-- `projectPath` (string, required): Absolute path to your project root directory (see [Which directories the tools may use](#which-directories-the-tools-may-use))
+- `projectPath` (string, required): Path to your project root directory (see [Which directories the tools may use](#which-directories-the-tools-may-use))
 
 **Creates:**
 - `.architecture/decisions/adrs/ADR-XXX-title.md` with sequential numbering
@@ -318,7 +320,7 @@ Creates a new Architectural Decision Record with automatic numbering.
 Lists all architecture team members with their specialties and domains.
 
 **Parameters:**
-- `projectPath` (string, required): Absolute path to your project root directory (see [Which directories the tools may use](#which-directories-the-tools-may-use))
+- `projectPath` (string, required): Path to your project root directory (see [Which directories the tools may use](#which-directories-the-tools-may-use))
 
 **Returns:**
 - Formatted list of team members from `.architecture/members.yml`
@@ -331,7 +333,7 @@ Lists all architecture team members with their specialties and domains.
 Gets current state of architecture documentation with counts and metrics.
 
 **Parameters:**
-- `projectPath` (string, required): Absolute path to your project root directory (see [Which directories the tools may use](#which-directories-the-tools-may-use))
+- `projectPath` (string, required): Path to your project root directory (see [Which directories the tools may use](#which-directories-the-tools-may-use))
 
 **Returns:**
 - ADR count (from `.architecture/decisions/adrs/`)
@@ -346,7 +348,7 @@ Gets current state of architecture documentation with counts and metrics.
 Finds the ADRs that govern a question or a file, so an agent reads recorded decisions before changing code. Plain matching, no embeddings: keywords against ADR titles and bodies (rarer terms weigh more), plus optional `affects:` globs in ADR frontmatter against a file path.
 
 **Parameters:**
-- `projectPath` (string, required): Absolute path to your project root directory (see [Which directories the tools may use](#which-directories-the-tools-may-use))
+- `projectPath` (string, required): Path to your project root directory (see [Which directories the tools may use](#which-directories-the-tools-may-use))
 - `query` (string, optional): Question or topic
 - `filePath` (string, optional): Project-relative path of a file you are about to change
 - `limit` (integer 1-20, optional): Maximum ADRs to return (default 5)
@@ -367,7 +369,7 @@ Enables and configures Pragmatic Mode (YAGNI Enforcement) to prevent over-engine
 4. **Deferrals Setup** - Creates deferrals tracking file if enabled
 
 **Parameters:**
-- `projectPath` (string, required): Absolute path to your project root directory (see [Which directories the tools may use](#which-directories-the-tools-may-use))
+- `projectPath` (string, required): Path to your project root directory (see [Which directories the tools may use](#which-directories-the-tools-may-use))
 - `enabled` (boolean, optional): Enable or disable Pragmatic Mode
 - `intensity` (string, optional): Intensity level - "strict", "balanced", or "lenient"
 
@@ -411,7 +413,7 @@ Reads `.architecture/config.yml` and returns the configured implementation
 methodology, influences, and practices for the project.
 
 **Parameters:**
-- `projectPath` (string, required): Absolute path to your project root directory (see [Which directories the tools may use](#which-directories-the-tools-may-use))
+- `projectPath` (string, required): Path to your project root directory (see [Which directories the tools may use](#which-directories-the-tools-may-use))
 
 **Returns:**
 - Configured methodology, influences, and practices from `config.yml`
@@ -636,7 +638,7 @@ See [main README](../README.md#integration-method-comparison) for detailed featu
 - The server was started somewhere other than your project. Start it from the
   project, or set `AI_SOFTWARE_ARCHITECT_ROOTS` (see
   [Which directories the tools may use](#which-directories-the-tools-may-use))
-- `projectPath` must be absolute; a relative path such as `.` is refused
+- A relative `projectPath` resolves against the server's start directory, so `..` segments that climb out of it are refused
 
 **A tool reports "Refusing to write ...: ... is a symlink"**:
 - The named file or directory in your project is a symlink. The tools never

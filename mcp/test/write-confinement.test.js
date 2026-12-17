@@ -93,7 +93,8 @@ describe('projectPath confinement (#97)', () => {
     try {
       const cases = [
         ['', /projectPath/],
-        ['relative/project', /absolute path/],
+        ['relative/project', /does not exist/],
+        ['..', /outside the directories/],
         [path.join(root, 'does-not-exist'), /does not exist/],
       ];
       for (const [projectPath, message] of cases) {
@@ -101,6 +102,16 @@ describe('projectPath confinement (#97)', () => {
         assert.strictEqual(result.isError, true, `accepted ${JSON.stringify(projectPath)}`);
         assert.match(result.content[0].text, message);
       }
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('resolves a relative projectPath against the start directory', async () => {
+    const client = await connect({ cwd: root, home });
+    try {
+      const result = await call(client, 'get_architecture_status', { projectPath: '.' });
+      assert.notStrictEqual(result.isError, true, result.content[0].text);
     } finally {
       await client.close();
     }

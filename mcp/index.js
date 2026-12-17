@@ -141,18 +141,18 @@ async function realpathOrNull(p) {
 }
 
 // Resolve projectPath to its real path, or throw a message the caller can act
-// on. It must be a non-empty absolute path to an existing directory whose real
-// path lies inside one of `roots` (each also compared by real path, so a
+// on. It must be a non-empty path to an existing directory whose real path
+// lies inside one of `roots` (each also compared by real path, so a
 // symlink cannot step out). The filesystem root and the home directory are
 // never a project: a CLAUDE.md there is read by every project below it.
+// A relative path (models often pass ".") is resolved against the server's
+// start directory first, then held to the same root check, so "../x" cannot
+// step out.
 export async function resolveProjectPath(projectPath, roots) {
   if (typeof projectPath !== "string" || projectPath.trim() === "") {
-    throw new Error("projectPath is empty. Pass the absolute path of the project directory.");
+    throw new Error("projectPath is empty. Pass the path of the project directory.");
   }
-  if (!path.isAbsolute(projectPath)) {
-    throw new Error(`projectPath must be an absolute path, got "${projectPath}".`);
-  }
-  const real = await realpathOrNull(projectPath);
+  const real = await realpathOrNull(path.resolve(projectPath));
   if (!real) throw new Error(`projectPath does not exist: ${projectPath}`);
   if (!(await fs.stat(real)).isDirectory()) throw new Error(`projectPath is not a directory: ${projectPath}`);
 
@@ -285,7 +285,7 @@ export class ArchitectureServer {
   // from path.join(undefined, ...).
   _setupToolHandlers(z) {
     const projectPath = z.string().min(1).describe(
-      "Absolute path to the project root directory. It must lie inside the directory the server was started in " +
+      "Path to the project root directory (absolute, or relative to the directory the server was started in). It must lie inside the directory the server was started in " +
       `(or a root the client declares, or one listed in ${ROOTS_ENV}).`
     );
 

@@ -60,6 +60,9 @@ The existing suite reaches `ArchitectureServer` by importing the class, which ne
 
 ### Changed
 
+#### Plugin eval ceiling raised to $7
+With five cases (`adr-context` joined in #155) and a no-plugin baseline arm for each, a full `claude plugin eval` run costs about $5-6. The 1.7.0 release run hit the old `--max-cost-usd 3` ceiling at $3.57 after three cases, so `specialist-dispatch` and `status-drift` never ran. The `plugin-eval` job and the command in `evals/README.md` now use `--max-cost-usd 7`.
+
 #### `architecture-review` keeps reviewers independent (#162, #142 E1)
 Agreement between members counts as evidence (step 6), but the orchestrator carried the user's own suspicions into every reviewer through the shared brief and `<target>`, so some of that agreement was priming. Step 4 of `skills/architecture-review/SKILL.md` now passes facts only: a suspected problem the user named is held back, and the review records whether any member raised it unprompted (a new **User-suspected issue** line in the executive summary and `assets/review-template.md`). Every member is dispatched by its named `subagent_type`, never as a fork or a general-purpose agent, and a missing member subagent stops the review with a pointer to `generate-subagents` instead of an improvised stand-in. Markdown only, no runtime change.
 

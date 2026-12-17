@@ -109,6 +109,9 @@ Observable wire changes, for anyone driving the server by hand: schema violation
 
 ### Fixed
 
+#### `create_adr` corrupted titles containing `$'`, `$&` or `` $` `` (#100, #120)
+The title was passed to `String.prototype.replace` as a replacement string, so JavaScript's `$` patterns in it spliced parts of the template into the heading. The heading is now inserted through a replacer function and kept literal. Thanks @rudra337-lgtm.
+
 #### `get_implementation_guidance` crashed on an empty `config.yml` (#134)
 An empty or comment-only `config.yml` parses to `null`, and the tool threw `TypeError` instead of returning its "not configured" message. The parse now defaults to `{}`.
 

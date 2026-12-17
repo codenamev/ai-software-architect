@@ -85,10 +85,10 @@ Examples:
 ### 6. Write ADR
 Use the template from `.architecture/templates/adr-template.md`:
 
-**Frontmatter** (when the template opens with `---`): set `status: proposed` and `date:` to today's date (YYYY-MM-DD), and list the people involved under `decision-makers`. Never leave the `YYYY-MM-DD` placeholder. Frontmatter `status` is canonical and lowercase; if you keep the `## Status` section, write the same status there (`Proposed`). The `create_adr` MCP tool fills `status` and `date` the same way.
+**Frontmatter** (when the template opens with `---`): for a new ADR, set `status: proposed` and `date:` to today (YYYY-MM-DD); never leave the placeholder. Fill `decision-makers` yourself: the `create_adr` MCP tool sets `status` and `date` but leaves `decision-makers` as a prompt. Frontmatter `status` is canonical and lowercase. The `## Status` section is optional when frontmatter carries the status; if you keep it, it must say the same thing (`Proposed`).
 
 **Core sections**:
-- Status, Context, Decision Drivers, Decision, Consequences
+- Status (the section is optional when frontmatter carries it), Context, Decision Drivers, Decision, Consequences
 - Implementation, Alternatives Considered, Validation, References
 
 **Principles check** (when `.architecture/principles.md` exists): name each recorded principle the decision upholds under Decision Drivers, and each one it conflicts with under Consequences → Negative. A decision that conflicts with a principle is still recordable; an unacknowledged conflict is not. If the point of the decision is to change or retire a principle, say so in the first sentence of Context and edit `.architecture/principles.md` in the same change, citing the ADR number next to the edited principle. The two files move together or not at all.

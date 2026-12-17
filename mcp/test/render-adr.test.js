@@ -1,5 +1,6 @@
 ﻿import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { renderAdrFromTemplate } from '../index.js';
 
 const TEMPLATE = `# ADR-XXX: [Title]
@@ -34,4 +35,33 @@ test('preserves replacement tokens in ADR titles', () => {
 
   assert.ok(rendered.includes(`# ADR-001: ${title}`));
   assert.equal(rendered.match(/# ADR-001:/g)?.length, 1);
+});
+
+// #140: the shipped template opens with MADR frontmatter; create_adr must fill
+// its status and date, not leave the YYYY-MM-DD placeholder.
+const SHIPPED = readFileSync(new URL('../../.architecture/templates/adr-template.md', import.meta.url), 'utf8');
+const FIELDS = { number: 7, title: 'T', context: 'C', decision: 'D', consequences: 'Q', date: '2026-12-17' };
+
+test('fills frontmatter status and date from the shipped template', () => {
+  const out = renderAdrFromTemplate(SHIPPED, FIELDS);
+  assert.ok(out.startsWith('---\nstatus: proposed\ndate: 2026-12-17\n'), JSON.stringify(out.slice(0, 60)));
+  assert.doesNotMatch(out, /YYYY-MM-DD/);
+  assert.match(out, /^decision-makers: \[list everyone/m, 'decision-makers stays a prompt for the author');
+});
+
+test('overrides a customized frontmatter status so it agrees with the Proposed section', () => {
+  const custom = `---\nstatus: draft\ndate: YYYY-MM-DD\n---\n\n${TEMPLATE}`;
+  const out = renderAdrFromTemplate(custom, FIELDS);
+  assert.ok(out.startsWith('---\nstatus: proposed\ndate: 2026-12-17\n---\n\n# ADR-007: T\n'), JSON.stringify(out.slice(0, 80)));
+});
+
+test('keeps frontmatter on line 1 when the H1 has to be prepended', () => {
+  const noH1 = `---\r\nstatus: proposed\r\ndate: YYYY-MM-DD\r\n---\r\n\r\n## Status\r\n\r\n[x]\r\n`;
+  const out = renderAdrFromTemplate(noH1, FIELDS);
+  assert.ok(out.startsWith('---\r\nstatus: proposed\r\ndate: 2026-12-17\r\n---\r\n\r\n# ADR-007: T\r\n'), JSON.stringify(out.slice(0, 80)));
+});
+
+test('leaves a template without frontmatter without frontmatter', () => {
+  const out = renderAdrFromTemplate(TEMPLATE, FIELDS);
+  assert.ok(out.startsWith('# ADR-007: T\n'));
 });

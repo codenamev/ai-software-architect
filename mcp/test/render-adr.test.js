@@ -1,7 +1,7 @@
 ﻿import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { renderAdrFromTemplate } from '../index.js';
+import { renderAdrFromTemplate, setFrontmatterField } from '../index.js';
 
 const TEMPLATE = `# ADR-XXX: [Title]
 
@@ -64,4 +64,16 @@ test('keeps frontmatter on line 1 when the H1 has to be prepended', () => {
 test('leaves a template without frontmatter without frontmatter', () => {
   const out = renderAdrFromTemplate(TEMPLATE, FIELDS);
   assert.ok(out.startsWith('# ADR-007: T\n'));
+});
+
+// #159: create_adr writes `affects` through setFrontmatterField as a block list.
+test('setFrontmatterField writes an array as a block list, replacing old items', () => {
+  const doc = '---\r\nstatus: proposed\r\naffects:\r\n  - old/**\r\n# affects: [x]\r\n---\r\n\r\n# ADR-001: T\r\n';
+  const out = setFrontmatterField(doc, 'affects', ['src/{a,b}/**', '*.md', 'docs/a: b']);
+  assert.equal(out, "---\r\nstatus: proposed\r\naffects:\r\n  - src/{a,b}/**\r\n  - '*.md'\r\n  - 'docs/a: b'\r\n# affects: [x]\r\n---\r\n\r\n# ADR-001: T\r\n");
+});
+
+test('setFrontmatterField appends a block list after the template comments', () => {
+  const out = setFrontmatterField(renderAdrFromTemplate(SHIPPED, FIELDS), 'affects', ['src/payments/**']);
+  assert.match(out, /^# affects: .*\naffects:\n  - src\/payments\/\*\*\n---\n/m);
 });

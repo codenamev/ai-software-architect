@@ -294,6 +294,64 @@ describe('MCP protocol smoke test', () => {
     });
   });
 
+  describe('create_adr affects (#159)', () => {
+    let affectsDir;
+    let adrDir;
+    const call = (name, args) => client.request({
+      method: 'tools/call',
+      params: { name, arguments: { projectPath: affectsDir, ...args } },
+    }, CallToolResultSchema);
+    const create = (args) => call('create_adr', { context: 'c', decision: 'd', consequences: 'q', ...args });
+
+    before(async () => {
+      affectsDir = await mkdtemp(path.join(os.tmpdir(), 'asa-affects-'));
+      adrDir = path.join(affectsDir, '.architecture', 'decisions', 'adrs');
+      await mkdir(adrDir, { recursive: true });
+    });
+
+    after(async () => {
+      if (affectsDir) await rm(affectsDir, { recursive: true, force: true });
+    });
+
+    it('writes the globs as a block list that find_relevant_adrs matches by path', async () => {
+      const created = await create({ title: 'Billing owns invoices', affects: ['src/{api,web}/billing/**', '**/*.sql'] });
+      assert.notStrictEqual(created.isError, true, created.content?.[0]?.text);
+      assert.match(created.content[0].text, /Affects: src\/\{api,web\}\/billing\/\*\*, \*\*\/\*\.sql/);
+
+      const adr = await readFile(path.join(adrDir, 'ADR-001-billing-owns-invoices.md'), 'utf8');
+      const fm = adr.match(/^---\n([\s\S]*?)\n---/)[1];
+      assert.match(fm, /^affects:\n  - src\/\{api,web\}\/billing\/\*\*\n  - '\*\*\/\*\.sql'$/m);
+
+      for (const filePath of ['src/web/billing/invoice.js', 'db/migrate/001_invoices.sql']) {
+        const found = await call('find_relevant_adrs', { filePath });
+        assert.notStrictEqual(found.isError, true, found.content?.[0]?.text);
+        assert.deepStrictEqual(JSON.parse(found.content[0].text).adrs.map(a => a.id), ['ADR-001'], filePath);
+      }
+    });
+
+    it('writes no affects key when the list is empty or absent', async () => {
+      for (const [title, extra] of [['Empty list', { affects: [] }], ['No list', {}]]) {
+        const result = await create({ title, ...extra });
+        assert.notStrictEqual(result.isError, true, result.content?.[0]?.text);
+        assert.doesNotMatch(result.content[0].text, /Affects:/);
+      }
+      for (const file of ['ADR-002-empty-list.md', 'ADR-003-no-list.md']) {
+        const adr = await readFile(path.join(adrDir, file), 'utf8');
+        assert.doesNotMatch(adr, /^affects:/m, file);
+      }
+    });
+
+    it('rejects blank entries and entries that would break the YAML', async () => {
+      const before = (await readdir(adrDir)).sort();
+      for (const affects of [[''], ['   '], ['src/**\nstatus: accepted'], ["it's/**"]]) {
+        const result = await create({ title: 'Bad globs', affects });
+        assert.strictEqual(result.isError, true, `accepted affects ${JSON.stringify(affects)}`);
+        assert.match(result.content[0].text, /affects/);
+      }
+      assert.deepStrictEqual((await readdir(adrDir)).sort(), before);
+    });
+  });
+
   it('rejects a call missing a required argument and names the field', async () => {
     // #30: the advertised `required` used to be decoration - a missing
     // projectPath reached path.join(undefined, ...) and came back as a Node

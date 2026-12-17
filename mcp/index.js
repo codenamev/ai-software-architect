@@ -140,6 +140,12 @@ export class ArchitectureServer {
           consequences: z.string().describe("Consequences of this decision"),
           supersedes: z.string().regex(/^ADR-\d{3}$/, 'supersedes must look like "ADR-007"').optional()
             .describe('ID of an existing ADR this one replaces (e.g. "ADR-007"). The old ADR is marked "status: superseded" with "superseded-by" pointing here, in the same call.'),
+          affects: z.array(
+            z.string()
+              .regex(/\S/, 'affects entries must not be blank')
+              .regex(/^[^\r\n'"]*$/, 'affects entries must not contain line breaks or quote characters'),
+          ).max(50).optional()
+            .describe('Project-relative globs for the files this decision governs (e.g. ["src/payments/**", "config/billing.yml"]). Written to the ADR frontmatter as an "affects:" list, so find_relevant_adrs and the plugin\'s pre-edit hook match the ADR by file path.'),
           projectPath,
         },
         handler: (args) => this.createADR(args),
@@ -745,7 +751,7 @@ The AI Software Architect framework has been configured with:
   }
 
   async createADR(args) {
-    const { title, context, decision, consequences, supersedes, projectPath } = args;
+    const { title, context, decision, consequences, supersedes, affects, projectPath } = args;
     const architecturePath = path.join(projectPath, ".architecture");
     
     if (!(await fs.pathExists(architecturePath))) {
@@ -802,6 +808,8 @@ The AI Software Architect framework has been configured with:
       date: new Date().toISOString().split('T')[0],
     });
     if (superseded) adrContent = setFrontmatterField(adrContent, 'supersedes', supersedes);
+    const globs = (affects || []).map(glob => glob.trim());
+    if (globs.length) adrContent = setFrontmatterField(adrContent, 'affects', globs);
 
     await fs.writeFile(path.join(adrsPath, adrFilename), adrContent);
     if (superseded) await fs.writeFile(superseded.path, superseded.content);
@@ -809,12 +817,15 @@ The AI Software Architect framework has been configured with:
     const supersededLine = superseded
       ? `\nSupersedes: ${supersedes} (${superseded.filename} now has status: superseded, superseded-by: ${newId})`
       : '';
+    const affectsLine = globs.length
+      ? `\nAffects: ${globs.join(', ')} (the pre-edit hook and find_relevant_adrs will name this ADR when a matching file is edited)`
+      : '';
 
     return {
       content: [
         {
           type: "text",
-          text: `✅ ADR created successfully!\n\nFile: .architecture/decisions/adrs/${adrFilename}\nNumber: ${nextNumber}\nTitle: ${title}${supersededLine}\n\nRendered from .architecture/templates/adr-template.md: Status, Context, Decision and Consequences carry your input; the remaining [bracketed] prompts (Decision Drivers, the Consequences sub-lists, Alternatives Considered, …) are left for you to complete or delete.`,
+          text: `✅ ADR created successfully!\n\nFile: .architecture/decisions/adrs/${adrFilename}\nNumber: ${nextNumber}\nTitle: ${title}${supersededLine}${affectsLine}\n\nRendered from .architecture/templates/adr-template.md: Status, Context, Decision and Consequences carry your input; the remaining [bracketed] prompts (Decision Drivers, the Consequences sub-lists, Alternatives Considered, …) are left for you to complete or delete.`,
         },
       ],
     };
@@ -1349,7 +1360,9 @@ The AI Software Architect framework has been configured with:
 // placeholders as prompts for the author. The installed template may be
 // customized: if it lacks one of the four sections a field targets (or the
 // canonical H1), that section is appended so the caller's text is never dropped
-// silently — validate-adr requires all four anyway. Exported for tests.
+// silently — validate-adr requires all four anyway. When the template opens
+// with MADR frontmatter, its `status` and `date` are filled to match the Status
+// section (see fillFrontmatter). Exported for tests.
 export function renderAdrFromTemplate(template, { number, title, context, decision, consequences, date }) {
   const paddedNumber = String(number).padStart(3, '0');
   const heading = `# ADR-${paddedNumber}: ${title}`;
@@ -1360,6 +1373,7 @@ export function renderAdrFromTemplate(template, { number, title, context, decisi
   out = fillSectionPlaceholder(out, 'Context', context);
   out = fillSectionPlaceholder(out, 'Decision', decision);
   out = fillSectionPlaceholder(out, 'Consequences', consequences);
+  out = fillFrontmatter(out, heading, date);
   return out;
 }
 
@@ -1397,16 +1411,65 @@ function frontmatterField(content, key) {
 }
 
 // Set `key: value` in the leading YAML frontmatter: replace the line when the
-// key exists, otherwise append it before the closing "---". A file with no
-// frontmatter gets one. Exported for tests.
+// key exists, otherwise append it before the closing "---". An array value is
+// written as a YAML block list ("key:" then one "  - item" line each), the form
+// the adr-index parser reads without splitting brace globs on their commas; it
+// replaces any block items the key already had. A file with no frontmatter gets
+// one. CRLF frontmatter keeps its line endings. Exported for tests.
 export function setFrontmatterField(content, key, value) {
+  const entry = Array.isArray(value)
+    ? [`${key}:`, ...value.map(item => `  - ${yamlListItem(item)}`)]
+    : [`${key}: ${value}`];
   const fm = FRONTMATTER.exec(content);
-  if (!fm) return `---\n${key}: ${value}\n---\n\n${content}`;
+  if (!fm) return `---\n${entry.join('\n')}\n---\n\n${content}`;
+  const eol = fm[0].includes('\r\n') ? '\r\n' : '\n';
   const lines = fm[1].split(/\r?\n/);
   const i = lines.findIndex(l => l.toLowerCase().startsWith(`${key}:`));
-  if (i === -1) lines.push(`${key}: ${value}`);
-  else lines[i] = `${key}: ${value}`;
-  return `---\n${lines.join('\n')}\n---\n${content.slice(fm[0].length)}`;
+  if (i === -1) {
+    lines.push(...entry);
+  } else {
+    // An empty value ("affects:") owns the "  - item" lines below it.
+    let end = i + 1;
+    if (/^[^:]*:\s*(?:#.*)?$/.test(lines[i])) {
+      while (end < lines.length && /^\s*-(?:\s|$)/.test(lines[end])) end++;
+    }
+    lines.splice(i, end - i, ...entry);
+  }
+  return `---${eol}${lines.join(eol)}${eol}---${eol}${content.slice(fm[0].length)}`;
+}
+
+// One block-list item. Plain when YAML would read it back verbatim; otherwise
+// single-quoted (globs like "**/*.sql" start with "*", a YAML alias). The
+// create_adr schema rejects quotes and line breaks, so no escaping is needed.
+function yamlListItem(item) {
+  return /^[-?:,[\]{}#&*!|>'"%@`]|: | #|:$/.test(item) ? `'${item}'` : item;
+}
+
+// The template opens with MADR 4.0 frontmatter, where `status` is canonical and
+// `date` ships as the literal "YYYY-MM-DD". Fill both so the rendered ADR's
+// metadata agrees with its Status section. Only keys already present are
+// touched; a template without frontmatter is left as it was, and other keys
+// (decision-makers) stay as prompts for the author. If the H1 was prepended
+// because a customized template lacks the canonical one, it is moved below the
+// frontmatter: frontmatter is only frontmatter on the file's first line.
+// CRLF templates (Windows checkouts with autocrlf) are matched too, and keep
+// their line endings.
+function fillFrontmatter(text, heading, date) {
+  const prefix = `${heading}\n\n`;
+  const prepended = /^---\r?\n/.test(text.slice(prefix.length)) && text.startsWith(prefix);
+  const body = prepended ? text.slice(prefix.length) : text;
+  const match = /^---(\r?\n)([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(body);
+  if (!match) return text;
+  const eol = match[1];
+  // In JS, `.` and multiline `$` both stop at \r, so a CRLF line's \r survives.
+  const fields = match[2]
+    .replace(/^status:.*$/m, () => 'status: proposed')
+    .replace(/^date:.*$/m, () => `date: ${date}`);
+  const rest = body.slice(match[0].length);
+  const head = `---${eol}${fields}${eol}---${eol}`;
+  if (!prepended) return `${head}${rest}`;
+  const gap = /^\r?\n/.test(rest) ? '' : eol;
+  return `${head}${eol}${heading}${eol}${gap}${rest}`;
 }
 
 function appendSection(text, name, body) {

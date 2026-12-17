@@ -252,9 +252,8 @@ Creates a new Architectural Decision Record with automatic numbering.
 - `decision` (string, required): The architectural decision being made
 - `consequences` (string, required): Consequences of this decision
 - `supersedes` (string, optional): ID of an existing ADR this one replaces, e.g. `ADR-007`. The new ADR gets `supersedes: ADR-007` in its frontmatter, and in the same call the old ADR gets `status: superseded`, `superseded-by: ADR-XXX`, and a matching Status section. If the target doesn't exist or is already superseded, the call fails and nothing is written.
+- `affects` (string[], optional): Project-relative globs for the files this decision governs, e.g. `["src/payments/**", "config/billing.yml"]`. They are written to the new ADR's frontmatter as an `affects:` block list (one `  - glob` line each, single-quoted when YAML needs it, as for `**/*.sql`), so `find_relevant_adrs` and the plugin's pre-edit hook match the ADR by file path. Brace globs like `src/{api,web}/**` work. Entries must be non-blank and may not contain line breaks or quote characters; at most 50. An empty list writes nothing.
 - `projectPath` (string, required): Path to your project root directory
-
-There is no `affects` parameter. To have `find_relevant_adrs` and the plugin's pre-edit hook match the ADR by file path, add `affects:` globs to its frontmatter after creation (see the commented line in the ADR template).
 
 **Creates:**
 - `.architecture/decisions/adrs/ADR-XXX-title.md` with sequential numbering

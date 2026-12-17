@@ -54,20 +54,38 @@ fi
 
 ### Step 1: Copy Framework Files
 
-Copy the framework from the cloned location to `.architecture/`:
+Copy only what a new project needs, the same set as step 3 of [SKILL.md](../SKILL.md#3-install-framework). The cloned repo's `.architecture/` also holds the framework's own work product (its ADRs, reviews, deferrals log, research and comparisons); none of that belongs in your project, so never copy the whole directory.
 
 ```bash
-# Copy framework files (they're in the .architecture subfolder of the cloned repo)
-cp -r .architecture/.architecture/.architecture/* .architecture/
+# Legacy clone path: the framework tree is the clone itself.
+FRAMEWORK_ROOT=.architecture/.architecture
+TOOLS_CLI="$FRAMEWORK_ROOT/tools/cli.js"
 
-# Verify copy succeeded
-if [ $? -eq 0 ]; then
-  echo "✅ Framework files copied"
-else
-  echo "❌ Copy failed"
-  exit 1
-fi
+# Directories first: cp into a missing parent fails.
+mkdir -p .architecture/decisions/adrs
+mkdir -p .architecture/reviews
+mkdir -p .architecture/recalibration
+mkdir -p .architecture/comparisons
+mkdir -p .architecture/agent_docs
+
+cp -r "$FRAMEWORK_ROOT/.architecture/templates" .architecture/templates
+cp "$FRAMEWORK_ROOT/.architecture/principles.md" .architecture/principles.md
+# members.yml is seeded, not copied: drops motivated_by refs to this framework's ADRs/issues.
+node "$TOOLS_CLI" seed-members "$FRAMEWORK_ROOT/.architecture/members.yml" .architecture/members.yml
+cp "$FRAMEWORK_ROOT/.architecture/config.yml" .architecture/config.yml
+
+# A fresh deferrals log from the template, not the framework's own.
+[ -f .architecture/deferrals.md ] || cp .architecture/templates/deferrals.md .architecture/deferrals.md
+
+# Git drops empty directories; keep the structure in the first commit.
+for d in decisions/adrs reviews recalibration comparisons agent_docs; do
+  [ -n "$(ls -A .architecture/$d)" ] || touch .architecture/$d/.gitkeep
+done
+
+echo "✅ Framework files copied"
 ```
+
+The MCP server's `setup_architecture` installs the same set (`ARCHITECTURE_INSTALL` in `mcp/index.js`), and also copies the framework's `agent_docs/` reference docs, which this guide instead writes in [Agent Documentation Setup](#agent-documentation-setup).
 
 ### Step 2: Remove Clone Directory
 
@@ -84,28 +102,12 @@ fi
 
 ### Step 3: Create Directory Structure
 
-Create all required directories:
+Step 1 created the `.architecture/` directories. Create the coding assistant directories:
 
 ```bash
-# Create coding assistant directories
 mkdir -p .coding-assistants/claude
 mkdir -p .coding-assistants/cursor
 mkdir -p .coding-assistants/codex
-
-# Create architecture directories
-mkdir -p .architecture/decisions/adrs
-mkdir -p .architecture/reviews
-mkdir -p .architecture/recalibration
-mkdir -p .architecture/comparisons
-mkdir -p .architecture/agent_docs
-
-# Deferred decisions are logged in this file
-[ -f .architecture/deferrals.md ] || cp .architecture/templates/deferrals.md .architecture/deferrals.md
-
-# Git drops empty directories; keep them in the first commit
-for d in decisions/adrs reviews recalibration comparisons agent_docs; do
-  [ -n "$(ls -A .architecture/$d)" ] || touch .architecture/$d/.gitkeep
-done
 
 echo "✅ Directory structure created"
 ```

@@ -23,8 +23,10 @@ const MCP_DIR = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const REPO_ROOT = path.dirname(MCP_DIR);
 
 // Spawn the server at `entry` with exactly `env` and return a connected client.
+// It starts in the temp directory, the default allowed root for the projects
+// these tests create there (#97).
 async function connect(entry, env) {
-  const transport = new StdioClientTransport({ command: process.execPath, args: [entry], env });
+  const transport = new StdioClientTransport({ command: process.execPath, args: [entry], env, cwd: os.tmpdir() });
   const client = new Client({ name: 'setup-source', version: '1.0.0' }, { capabilities: {} });
   await client.connect(transport);
   return client;

@@ -37,10 +37,13 @@ const EXPECTED_TOOLS = [
 ].sort();
 
 // Spawn the server at `entry` and return a connected client. Callers close it.
+// The server starts in the temp directory, so the projects these tests create
+// under it are inside its default allowed root (#97).
 async function connect(entry) {
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [entry],
+    cwd: os.tmpdir(),
   });
   const client = new Client({ name: 'protocol-smoke', version: '1.0.0' }, { capabilities: {} });
   await client.connect(transport);

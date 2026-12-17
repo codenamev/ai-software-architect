@@ -86,6 +86,169 @@ const SOURCE_NOT_FOUND_GUIDANCE =
   "       /plugin install ai-software-architect@ai-software-architect\n" +
   "  2. Point CLAUDE_PLUGIN_ROOT at a clone of https://github.com/codenamev/ai-software-architect";
 
+// What setup installs into <project>/.architecture, mirroring step 3 of
+// skills/setup-architect/SKILL.md (#9). The framework's own work product (its
+// ADRs, reviews, deferrals log, research, comparisons) is never copied: a new
+// project starts with the templates and empty directories.
+//   copy:  taken from the framework's .architecture as they are
+//   seed:  members.yml with this framework's provenance refs stripped (#147)
+//   fresh: deferrals.md, started from templates/deferrals.md
+//   empty: directories created empty, each with a .gitkeep so git keeps it
+export const ARCHITECTURE_INSTALL = {
+  copy: ["templates", "agent_docs", "principles.md", "config.yml"],
+  seed: "members.yml",
+  fresh: { "deferrals.md": path.join("templates", "deferrals.md") },
+  empty: [path.join("decisions", "adrs"), "reviews", "recalibration", "comparisons"],
+};
+
+// Never copied out of the framework tree, whatever directory they sit in: the
+// entries the repo's .gitignore hides that could carry a developer's secrets
+// or bulk (#98).
+const COPY_SKIP = /^(\.git|node_modules|\.DS_Store|\.env(\..+)?|settings\.local\.json)$/;
+
+// ---------------------------------------------------------------------------
+// Filesystem confinement (#97, #99)
+//
+// Every tool takes a projectPath chosen by the model, so it is untrusted
+// input. resolveProjectPath confines it to the directories this server may
+// touch; guardWriteTarget refuses any write that would pass through a symlink
+// below the project, so a committed link (CLAUDE.md -> ~/.claude/CLAUDE.md)
+// cannot carry a write out of the tree.
+// ---------------------------------------------------------------------------
+
+// Path-list env var naming the directories projectPath may sit in. When set it
+// is the complete list; when unset the server's cwd and any roots the MCP
+// client declares are allowed.
+export const ROOTS_ENV = "AI_SOFTWARE_ARCHITECT_ROOTS";
+
+export function configuredRoots(env = process.env) {
+  const raw = env[ROOTS_ENV];
+  if (!raw || !raw.trim()) return null;
+  return raw.split(path.delimiter).map((entry) => entry.trim()).filter(Boolean);
+}
+
+function isInside(parent, child) {
+  const rel = path.relative(parent, child);
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
+}
+
+async function realpathOrNull(p) {
+  try {
+    return await fs.realpath(p);
+  } catch {
+    return null;
+  }
+}
+
+// Resolve projectPath to its real path, or throw a message the caller can act
+// on. It must be a non-empty absolute path to an existing directory whose real
+// path lies inside one of `roots` (each also compared by real path, so a
+// symlink cannot step out). The filesystem root and the home directory are
+// never a project: a CLAUDE.md there is read by every project below it.
+export async function resolveProjectPath(projectPath, roots) {
+  if (typeof projectPath !== "string" || projectPath.trim() === "") {
+    throw new Error("projectPath is empty. Pass the absolute path of the project directory.");
+  }
+  if (!path.isAbsolute(projectPath)) {
+    throw new Error(`projectPath must be an absolute path, got "${projectPath}".`);
+  }
+  const real = await realpathOrNull(projectPath);
+  if (!real) throw new Error(`projectPath does not exist: ${projectPath}`);
+  if (!(await fs.stat(real)).isDirectory()) throw new Error(`projectPath is not a directory: ${projectPath}`);
+
+  const home = (await realpathOrNull(os.homedir())) ?? os.homedir();
+  if (real === path.parse(real).root || real === home) {
+    throw new Error(`Refusing projectPath ${projectPath}: the filesystem root or your home directory is not a project directory.`);
+  }
+
+  const allowed = (await Promise.all(roots.filter((r) => path.isAbsolute(r)).map(realpathOrNull))).filter(Boolean);
+  if (!allowed.some((root) => isInside(root, real))) {
+    throw new Error(
+      `projectPath ${projectPath} is outside the directories this server may use ` +
+      `(${allowed.length ? allowed.join(", ") : "none"}). Start the MCP server from the project directory, ` +
+      `or list the project (or a parent of it) in the ${ROOTS_ENV} environment variable of the server's config.`
+    );
+  }
+  return real;
+}
+
+// Check a path the server is about to create or write, and return it rebased
+// onto the project's real path. Each existing component from the project root
+// down to the target is lstat'ed; a symlink anywhere below the root (the
+// target, its parent, .architecture/decisions/adrs, ...) is refused rather
+// than followed, so the write cannot land outside realpath(projectPath).
+export async function guardWriteTarget(projectPath, target) {
+  const root = await fs.realpath(projectPath);
+  const rel = path.relative(projectPath, target);
+  if (rel === "" || !isInside(projectPath, target)) {
+    throw new Error(`Refusing to write ${target}: it is not inside the project ${projectPath}.`);
+  }
+  let current = root;
+  for (const part of rel.split(path.sep)) {
+    current = path.join(current, part);
+    let stats;
+    try {
+      stats = await fs.lstat(current);
+    } catch (error) {
+      if (error.code === "ENOENT") break;
+      throw error;
+    }
+    if (stats.isSymbolicLink()) {
+      throw new Error(
+        `Refusing to write ${rel}: ${path.relative(root, current)} is a symlink (to ${await fs.readlink(current)}), ` +
+        "and this server never writes through symlinks. Replace it with a regular file or directory and retry."
+      );
+    }
+  }
+  return path.join(root, rel);
+}
+
+async function writeFileInside(projectPath, target, content) {
+  await fs.writeFile(await guardWriteTarget(projectPath, target), content);
+}
+
+async function appendFileInside(projectPath, target, content) {
+  await fs.appendFile(await guardWriteTarget(projectPath, target), content);
+}
+
+async function ensureDirInside(projectPath, dir) {
+  await fs.ensureDir(await guardWriteTarget(projectPath, dir));
+}
+
+// Copy one file without overwriting: an existing destination is kept.
+async function copyFileInside(projectPath, from, to) {
+  const dest = await guardWriteTarget(projectPath, to);
+  await ensureDirInside(projectPath, path.dirname(to));
+  try {
+    await fs.copyFile(from, dest, fs.constants.COPYFILE_EXCL);
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+  }
+}
+
+// Copy a framework subtree into the project, file by file, never overwriting
+// and skipping COPY_SKIP. A symlink in the source is copied as the file it
+// points to, and only when that file lies inside the subtree being copied.
+async function copyTreeInside(projectPath, srcDir, destDir, srcRoot = srcDir) {
+  await ensureDirInside(projectPath, destDir);
+  for (const entry of await fs.readdir(srcDir, { withFileTypes: true })) {
+    if (COPY_SKIP.test(entry.name)) continue;
+    const from = path.join(srcDir, entry.name);
+    const to = path.join(destDir, entry.name);
+    if (entry.isDirectory()) {
+      await copyTreeInside(projectPath, from, to, srcRoot);
+    } else if (entry.isFile()) {
+      await copyFileInside(projectPath, from, to);
+    } else if (entry.isSymbolicLink()) {
+      const real = await realpathOrNull(from);
+      const realRoot = await realpathOrNull(srcRoot);
+      if (real && realRoot && isInside(realRoot, real) && (await fs.stat(real)).isFile()) {
+        await copyFileInside(projectPath, real, to);
+      }
+    }
+  }
+}
+
 export class ArchitectureServer {
   constructor() {
     // MCP server object is created lazily in _initServer() so that importing
@@ -121,7 +284,10 @@ export class ArchitectureServer {
   // message naming the field instead of surfacing as a Node internals error
   // from path.join(undefined, ...).
   _setupToolHandlers(z) {
-    const projectPath = z.string().describe("Path to the project root directory");
+    const projectPath = z.string().min(1).describe(
+      "Absolute path to the project root directory. It must lie inside the directory the server was started in " +
+      `(or a root the client declares, or one listed in ${ROOTS_ENV}).`
+    );
 
     const tools = [
       {
@@ -209,6 +375,11 @@ export class ArchitectureServer {
     for (const { name, description, inputSchema, handler } of tools) {
       this.server.registerTool(name, { description, inputSchema }, async (args) => {
         try {
+          // Confine projectPath before any handler sees it (#97): every tool
+          // that takes one gets the same check and the resolved real path.
+          if ("projectPath" in inputSchema) {
+            args = { ...args, projectPath: await resolveProjectPath(args.projectPath, await this.allowedRoots()) };
+          }
           return await handler(args);
         } catch (error) {
           // Tool ran and failed: report it as a tool-execution error. Schema
@@ -221,6 +392,29 @@ export class ArchitectureServer {
         }
       });
     }
+  }
+
+  // Directories projectPath may lie in. AI_SOFTWARE_ARCHITECT_ROOTS, when set,
+  // is the complete list. Otherwise: the server's cwd (the plugin and
+  // `claude mcp add` start it in the project), plus any file:// roots the client
+  // declares through the MCP roots capability. A client that fails to answer
+  // the roots request just contributes none.
+  async allowedRoots() {
+    const configured = configuredRoots();
+    if (configured) return configured;
+    const roots = [process.cwd()];
+    const protocol = this.server?.server;
+    if (protocol?.getClientCapabilities()?.roots) {
+      try {
+        const { roots: declared } = await protocol.listRoots(undefined, { timeout: 5000 });
+        for (const { uri } of declared ?? []) {
+          if (typeof uri === "string" && uri.startsWith("file:")) roots.push(fileURLToPath(uri));
+        }
+      } catch (error) {
+        console.error("[roots] listRoots failed:", error.message);
+      }
+    }
+    return roots;
   }
 
   // Where the framework tree lives. In a repo checkout it is the server's
@@ -276,12 +470,8 @@ export class ArchitectureServer {
     const architecturePath = path.join(projectPath, ".architecture");
     const codingAssistantsPath = path.join(projectPath, ".coding-assistants");
     const claudeMdPath = path.join(projectPath, "CLAUDE.md");
-    // Scratch copy of the framework. Declared outside the try so the finally
-    // block can always reach it — a failure anywhere between the copy and the
-    // cleanup step must not strand .architecture-temp in the user's project.
-    const tempClonePath = path.join(projectPath, '.architecture-temp');
-    let tempCloneStarted = false;
-    
+    const agentsDir = path.join(projectPath, "agents");
+
     try {
       // Check if .architecture already exists
       if (await fs.pathExists(architecturePath)) {
@@ -326,50 +516,30 @@ export class ArchitectureServer {
       results.push(`- Frameworks: ${projectAnalysis.frameworks.length ? projectAnalysis.frameworks.join(', ') : 'None detected'}`);
       results.push(`- Package manager: ${projectAnalysis.packageManager || 'None detected'}`);
 
-      // Step 2: Scratch-copy the resolved framework tree
+      // Step 2: Install the framework straight from the resolved source. Only
+      // the ARCHITECTURE_INSTALL allowlist and .coding-assistants are read; no
+      // scratch copy of the whole tree is made, so nothing outside them (a
+      // developer's .env, .claude/settings.local.json, the framework's own
+      // ADRs and reviews) can reach the project (#9, #98). Every top-level
+      // target is checked for symlinks before the first write (#99).
       results.push("\n📦 Installing framework templates...");
-      
-      // Copy framework files to temp location
-      tempCloneStarted = true;
-      await fs.copy(frameworkSourcePath, tempClonePath, {
-        filter: (src) => {
-          const relativePath = path.relative(frameworkSourcePath, src);
-          // Skip git and any node_modules (root, mcp/, tools/, …) — a nested
-          // node_modules must never be copied into the target project.
-          if (relativePath.match(/^\.git(\/|$)/)) return false;
-          if (relativePath.split(path.sep).includes("node_modules")) return false;
-          // Skip the repo's own top-level docs (README, USAGE-*, INSTALL) — they
-          // describe this framework, not the target project. Only the ROOT copies
-          // are excluded: nested READMEs (.coding-assistants/cursor/README.md,
-          // .architecture/agent_docs/README.md) are canonical content that the
-          // installed docs link to, and a substring match used to drop them all.
-          const isRootLevel = !relativePath.includes(path.sep);
-          return !(isRootLevel && /^(README\.md|USAGE.*|INSTALL\.md)$/.test(relativePath));
-        }
-      });
-
-      // Step 3: Move framework files to proper location
-      const frameworkFiles = path.join(tempClonePath, '.architecture');
-      if (await fs.pathExists(frameworkFiles)) {
-        await fs.move(frameworkFiles, architecturePath);
-      } else {
-        // Create structure if no .architecture exists in source
-        await this.createArchitectureStructure(architecturePath);
+      for (const target of [architecturePath, codingAssistantsPath, agentsDir, claudeMdPath]) {
+        await guardWriteTarget(projectPath, target);
       }
+      await this.installArchitectureTree(projectPath, path.join(frameworkSourcePath, ".architecture"), architecturePath, libs);
 
-      // Step 4: Install the canonical .coding-assistants tree (ADR-016). The
-      // temp clone already carries it; copying is additive (never overwrites a
-      // file the project already has). Only when the source tree lacks it do we
-      // fall back to the bare per-assistant directories.
-      const canonicalAssistants = path.join(tempClonePath, '.coding-assistants');
+      // Step 3: Install the canonical .coding-assistants tree (ADR-016),
+      // additively: a file the project already has is never overwritten. Only
+      // when the source lacks it do we fall back to bare per-assistant dirs.
+      const canonicalAssistants = path.join(frameworkSourcePath, ".coding-assistants");
       if (await fs.pathExists(canonicalAssistants)) {
-        await fs.copy(canonicalAssistants, codingAssistantsPath, { overwrite: false, errorOnExist: false });
+        await copyTreeInside(projectPath, canonicalAssistants, codingAssistantsPath);
       } else {
-        await fs.ensureDir(path.join(codingAssistantsPath, "claude"));
-        await fs.ensureDir(path.join(codingAssistantsPath, "cursor"));
-        await fs.ensureDir(path.join(codingAssistantsPath, "codex"));
+        for (const assistant of ["claude", "cursor", "codex"]) {
+          await ensureDirInside(projectPath, path.join(codingAssistantsPath, assistant));
+        }
       }
-      
+
       // Step 5: Customize members.yml based on project analysis
       results.push("\n👥 Customizing architecture team...");
       await this.customizeMembers(architecturePath, projectAnalysis, libs);
@@ -381,10 +551,9 @@ export class ArchitectureServer {
       const { generateAll } = libs;
       const seededMembersYaml = await fs.readFile(path.join(architecturePath, "members.yml"), "utf8");
       const subagents = generateAll(seededMembersYaml, { parse: yaml.parse });
-      const agentsDir = path.join(projectPath, "agents");
-      await fs.ensureDir(agentsDir);
+      await ensureDirInside(projectPath, agentsDir);
       for (const { filename, content } of subagents) {
-        await fs.writeFile(path.join(agentsDir, filename), content);
+        await writeFileInside(projectPath, path.join(agentsDir, filename), content);
       }
       const seededRoster = (yaml.parse(seededMembersYaml)?.members || []).map((m) => m.id);
       results.push(`- Seeded ${seededRoster.length} architects: ${seededRoster.join(', ')}`);
@@ -402,7 +571,7 @@ export class ArchitectureServer {
       }
 
       // Step 7: Templates. The canonical set (adr-template.md, review-template.md,
-      // config.yml, …) arrived with the .architecture copy in step 3; nothing is
+      // config.yml, …) arrived with the .architecture install in step 2; nothing is
       // generated here. A hardcoded adr.md/review.md pair used to be written
       // alongside them with a different structure — two ADR templates and no
       // signal which one was real (ADR-016 single-source-of-truth).
@@ -412,12 +581,8 @@ export class ArchitectureServer {
       // Step 8: Update CLAUDE.md if it exists
       results.push("\n📝 Configuring CLAUDE.md integration...");
       await this.setupClaudeIntegration(claudeMdPath);
-      
-      // Step 9: Cleanup temporary files (also guaranteed by the finally below;
-      // done here too so the analysis step never sees the scratch dir).
-      await fs.remove(tempClonePath);
-      
-      // Step 10: Conduct initial architectural analysis
+
+      // Step 9: Conduct initial architectural analysis
       results.push("\n🔍 Conducting initial architectural analysis...");
       await this.conductInitialAnalysis(architecturePath, projectPath, projectAnalysis);
       
@@ -438,12 +603,32 @@ export class ArchitectureServer {
       };
     } catch (error) {
       throw new Error(`Failed to set up architecture: ${error.message}`);
-    } finally {
-      // Never leave the scratch clone behind, whichever step failed. fs.remove
-      // is a no-op when the path is already gone (the success path removed it).
-      if (tempCloneStarted) {
-        await fs.remove(tempClonePath).catch(() => {});
-      }
+    }
+  }
+
+  // Build <project>/.architecture from the framework's copy, following
+  // ARCHITECTURE_INSTALL (#9). members.yml is seeded through the source's own
+  // stripInternalProvenance when it has one (#147; older trees predate it and
+  // carry no provenance refs, so they are copied as they are).
+  async installArchitectureTree(projectPath, sourceArchitecture, architecturePath, libs) {
+    const { copy, seed, fresh, empty } = ARCHITECTURE_INSTALL;
+    for (const dir of empty) {
+      await ensureDirInside(projectPath, path.join(architecturePath, dir));
+      await writeFileInside(projectPath, path.join(architecturePath, dir, ".gitkeep"), "");
+    }
+    for (const entry of copy) {
+      const from = path.join(sourceArchitecture, entry);
+      if (!(await fs.pathExists(from))) continue;
+      const to = path.join(architecturePath, entry);
+      if ((await fs.stat(from)).isDirectory()) await copyTreeInside(projectPath, from, to);
+      else await copyFileInside(projectPath, from, to);
+    }
+    const strip = libs?.stripInternalProvenance ?? ((text) => text);
+    const members = await fs.readFile(path.join(sourceArchitecture, seed), "utf8");
+    await writeFileInside(projectPath, path.join(architecturePath, seed), strip(members));
+    for (const [file, template] of Object.entries(fresh)) {
+      const from = path.join(sourceArchitecture, template);
+      if (await fs.pathExists(from)) await copyFileInside(projectPath, from, path.join(architecturePath, file));
     }
   }
 
@@ -542,15 +727,6 @@ export class ArchitectureServer {
     return analysis;
   }
   
-  async createArchitectureStructure(architecturePath) {
-    await fs.ensureDir(path.join(architecturePath, "decisions", "adrs"));
-    await fs.ensureDir(path.join(architecturePath, "reviews"));
-    await fs.ensureDir(path.join(architecturePath, "recalibration"));
-    await fs.ensureDir(path.join(architecturePath, "comparisons"));
-    await fs.ensureDir(path.join(architecturePath, "agent_docs"));
-    await fs.ensureDir(path.join(architecturePath, "templates"));
-  }
-  
   // `libs` are the setup modules resolveFrameworkSource loaded from the
   // framework source; there is no default, the parent-directory shortcut is gone.
   async customizeMembers(architecturePath, analysis, libs) {
@@ -596,12 +772,13 @@ export class ArchitectureServer {
       techSection += `- Follow ${analysis.packageManager} dependency-management best practices\n`;
     }
 
+    const projectPath = path.dirname(architecturePath);
     if (await fs.pathExists(principlesPath)) {
-      await fs.appendFile(principlesPath, techSection);
+      await appendFileInside(projectPath, principlesPath, techSection);
     } else {
       // Canonical principles missing (structure created without a source) — write
       // the tech section as a minimal standalone file at the canonical path.
-      await fs.writeFile(principlesPath, `# Architectural Principles\n${techSection}`);
+      await writeFileInside(projectPath, principlesPath, `# Architectural Principles\n${techSection}`);
     }
   }
   
@@ -628,13 +805,14 @@ This project uses the AI Software Architect framework for structured architectur
 Refer to \`.architecture/principles.md\` for architectural guidance.
 `;
     
+    const projectPath = path.dirname(claudeMdPath);
     if (await fs.pathExists(claudeMdPath)) {
       const existingContent = await fs.readFile(claudeMdPath, 'utf8');
       if (!existingContent.includes('AI Software Architect Framework')) {
-        await fs.appendFile(claudeMdPath, frameworkInstructions);
+        await appendFileInside(projectPath, claudeMdPath, frameworkInstructions);
       }
     } else {
-      await fs.writeFile(claudeMdPath, `# CLAUDE.md
+      await writeFileInside(projectPath, claudeMdPath, `# CLAUDE.md
 
 Project instructions for Claude Code.${frameworkInstructions}`);
     }
@@ -744,7 +922,8 @@ The AI Software Architect framework has been configured with:
 *This analysis was generated during framework setup. Update and extend as your understanding of the system grows.*
 `;
     
-    await fs.writeFile(
+    await writeFileInside(
+      projectPath,
       path.join(architecturePath, "reviews", "initial-system-analysis.md"),
       analysisContent
     );
@@ -811,8 +990,11 @@ The AI Software Architect framework has been configured with:
     const globs = (affects || []).map(glob => glob.trim());
     if (globs.length) adrContent = setFrontmatterField(adrContent, 'affects', globs);
 
-    await fs.writeFile(path.join(adrsPath, adrFilename), adrContent);
-    if (superseded) await fs.writeFile(superseded.path, superseded.content);
+    // Check both write targets before writing either (#99).
+    const adrTarget = await guardWriteTarget(projectPath, path.join(adrsPath, adrFilename));
+    const supersededTarget = superseded && await guardWriteTarget(projectPath, superseded.path);
+    await fs.writeFile(adrTarget, adrContent);
+    if (superseded) await fs.writeFile(supersededTarget, superseded.content);
 
     const supersededLine = superseded
       ? `\nSupersedes: ${supersedes} (${superseded.filename} now has status: superseded, superseded-by: ${newId})`
@@ -1074,12 +1256,12 @@ The AI Software Architect framework has been configured with:
       const deferralsTemplatePath = path.join(architecturePath, "templates", "deferrals.md");
 
       if (!(await fs.pathExists(deferralsPath)) && (await fs.pathExists(deferralsTemplatePath))) {
-        await fs.copy(deferralsTemplatePath, deferralsPath);
+        await copyFileInside(projectPath, deferralsTemplatePath, deferralsPath);
       }
     }
 
     // Write updated config
-    await fs.writeFile(configPath, doc.toString());
+    await writeFileInside(projectPath, configPath, doc.toString());
 
     // Build status message
     const statusEnabled = pragmaticMode.enabled ? "✅ Enabled" : "❌ Disabled";

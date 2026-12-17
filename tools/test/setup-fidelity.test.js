@@ -92,19 +92,20 @@ describe('Setup fidelity (ADR-016) — setup_architecture end-to-end', () => {
       'node_modules must never land in the installed .architecture');
   });
 
-  it('removes .architecture-temp when setup fails partway through', async () => {
+  it('leaves no .architecture-temp when setup fails partway through', async () => {
     const failDir = await mkdtemp(path.join(os.tmpdir(), 'asa-setup-fail-'));
     try {
       await writeFile(path.join(failDir, 'package.json'), JSON.stringify({ name: 'demo' }));
       const server = new ArchitectureServer();
-      // Fail after the framework copy (step 2) but before the cleanup step (9).
+      // Fail after the framework install (step 2). Setup copies straight from
+      // the source now (#98), so there is no scratch dir to strand.
       server.customizeMembers = async () => { throw new Error('simulated mid-setup failure'); };
       await assert.rejects(
         () => server.setupArchitecture({ projectPath: failDir }),
         /simulated mid-setup failure/,
       );
       assert.ok(!existsSync(path.join(failDir, '.architecture-temp')),
-        'temp clone must be cleaned up even when setup fails');
+        'no scratch copy may be left in the project, even when setup fails');
     } finally {
       await rm(failDir, { recursive: true, force: true });
     }
@@ -182,7 +183,6 @@ describe('Setup fidelity (ADR-016) — setup_architecture end-to-end', () => {
     // Nested READMEs the installed docs link to must not be filtered out by the
     // root-docs exclusion (AGENTS.md links .coding-assistants/cursor/README.md).
     assert.ok(existsSync(path.join(dir, '.architecture/agent_docs/README.md')), 'agent_docs/README.md missing');
-    // The exclusion still applies to the framework's own top-level docs.
     assert.ok(!existsSync(path.join(dir, '.architecture-temp')), 'temp clone must be cleaned up');
   });
 });

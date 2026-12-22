@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+#### `mcp/.npmignore` (#104)
+Since `package.json` gained a `files` allowlist (#89), the denylist had no effect on what ships, but it still read like the place to add an exclusion. It is deleted, and `pack-contents.test.js` now fails if it comes back. `npm pack --dry-run` lists the same three files before and after, so tests, coverage and editor files stay out exactly as before. To keep a file out of the package, leave it out of `files`.
+
 ## [1.7.0] - 2026-12-17
 
 ### Added

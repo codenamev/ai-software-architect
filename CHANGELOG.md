@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+#### `setup_architecture` is tested from the real npm tarball (#103)
+`mcp/test/setup-source.test.js` built its "published package" fixture by copying `index.js` and `package.json` by hand, so a helper added to that copy list but missing from `files` would pass every suite and break the published package. The fixture is now the actual `npm pack` output, unpacked the way npx lays it out, and the CLAUDE_PLUGIN_ROOT case also runs `create_adr` against the installed project. It runs in the existing `validate-plugin` job's MCP test step. Test-only, no runtime change.
+
 ## [1.7.0] - 2026-12-17
 
 ### Added

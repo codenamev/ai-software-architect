@@ -7,7 +7,8 @@
 // lives in mcp/node_modules, not tools/node_modules.  The setup-only methods
 // (setupArchitecture, createADR, …) do not need the SDK at all, so we defer
 // loading it until run() via dynamic import.
-import fs from "fs-extra";
+import fs from "node:fs/promises";
+import * as fsSync from "node:fs";
 import path from "path";
 import yaml from "yaml";
 import os from "os";
@@ -32,9 +33,25 @@ const SOURCE_SENTINEL = path.join(".architecture", "templates", "adr-template.md
 const SETUP_LIBS = ["subagent-generator.js", "roster-seeding.js"];
 const PLUGIN_WALK_DEPTH = 5;
 
+// The two fs-extra conveniences this file used, on node:fs alone, with the
+// same contracts: pathExists reads any access error (missing, EACCES) as
+// false, and readJson strips a leading UTF-8 BOM, which Windows editors write.
+async function pathExists(target) {
+  try {
+    await fs.access(target);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function readJson(file) {
+  return JSON.parse((await fs.readFile(file, "utf8")).replace(/^\uFEFF/, ""));
+}
+
 function subdirectories(dir) {
   try {
-    return fs.readdirSync(dir, { withFileTypes: true })
+    return fsSync.readdirSync(dir, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => path.join(dir, entry.name));
   } catch {
@@ -53,7 +70,7 @@ function listPluginCandidates(pluginsDir, maxDepth = PLUGIN_WALK_DEPTH) {
   const stack = [{ dir: pluginsDir, depth: 0 }];
   // Claude Code marks the previous version `.orphaned_at` on update and keeps
   // it around for a while; it is not the installed plugin, so it never counts.
-  const live = (dir) => !fs.existsSync(path.join(dir, ".orphaned_at"));
+  const live = (dir) => !fsSync.existsSync(path.join(dir, ".orphaned_at"));
   while (stack.length > 0) {
     const { dir, depth } = stack.pop();
     if (depth > maxDepth) continue;
@@ -212,7 +229,7 @@ async function appendFileInside(projectPath, target, content) {
 }
 
 async function ensureDirInside(projectPath, dir) {
-  await fs.ensureDir(await guardWriteTarget(projectPath, dir));
+  await fs.mkdir(await guardWriteTarget(projectPath, dir), { recursive: true });
 }
 
 // Copy one file without overwriting: an existing destination is kept.
@@ -435,11 +452,11 @@ export class ArchitectureServer {
     if (process.env.CLAUDE_PLUGIN_ROOT) candidates.push(process.env.CLAUDE_PLUGIN_ROOT);
     candidates.push(path.resolve(__dirname, ".."));
     const pluginsDir = path.join(os.homedir(), ".claude", "plugins");
-    if (await fs.pathExists(pluginsDir)) candidates.push(...listPluginCandidates(pluginsDir));
+    if (await pathExists(pluginsDir)) candidates.push(...listPluginCandidates(pluginsDir));
 
     const incomplete = [];
     for (const candidate of candidates) {
-      if (!(await fs.pathExists(path.join(candidate, SOURCE_SENTINEL)))) continue;
+      if (!(await pathExists(path.join(candidate, SOURCE_SENTINEL)))) continue;
       try {
         const [generator, roster] = await Promise.all(
           SETUP_LIBS.map((lib) => this.importFrameworkLib(candidate, lib))
@@ -474,14 +491,14 @@ export class ArchitectureServer {
 
     try {
       // Check if .architecture already exists
-      if (await fs.pathExists(architecturePath)) {
+      if (await pathExists(architecturePath)) {
         // A directory with no members.yml is the skeleton a failed setup left
         // behind (1.6.0 created it before the framework source was checked),
         // not an install, so lead with that diagnosis instead of calling it done.
         // Removal is only suggested outright when the tree holds no files:
         // create_adr writes into a skeleton, and ADRs are the user's history.
         let text = "Architecture framework is already set up in this project. Use get_architecture_status to see current state.";
-        if (!(await fs.pathExists(path.join(architecturePath, "members.yml")))) {
+        if (!(await pathExists(path.join(architecturePath, "members.yml")))) {
           const entries = await fs.readdir(architecturePath, { recursive: true, withFileTypes: true });
           const files = entries.filter((entry) => entry.isFile()).length;
           text = ".architecture/ exists but has no members.yml, so it is probably left over from a failed setup, not a working install. " +
@@ -532,7 +549,7 @@ export class ArchitectureServer {
       // additively: a file the project already has is never overwritten. Only
       // when the source lacks it do we fall back to bare per-assistant dirs.
       const canonicalAssistants = path.join(frameworkSourcePath, ".coding-assistants");
-      if (await fs.pathExists(canonicalAssistants)) {
+      if (await pathExists(canonicalAssistants)) {
         await copyTreeInside(projectPath, canonicalAssistants, codingAssistantsPath);
       } else {
         for (const assistant of ["claude", "cursor", "codex"]) {
@@ -566,7 +583,7 @@ export class ArchitectureServer {
       // Fail closed if the canonical config.yml (with pragmatic_mode) was not
       // carried in by the copy (ADR-016 — pragmatic mode must work out of the box).
       const configPath = path.join(architecturePath, "config.yml");
-      if (!(await fs.pathExists(configPath)) || !/pragmatic_mode/.test(await fs.readFile(configPath, "utf8"))) {
+      if (!(await pathExists(configPath)) || !/pragmatic_mode/.test(await fs.readFile(configPath, "utf8"))) {
         throw new Error("Seeded config.yml is missing or lacks pragmatic_mode; aborting (canonical copy incomplete).");
       }
 
@@ -618,7 +635,7 @@ export class ArchitectureServer {
     }
     for (const entry of copy) {
       const from = path.join(sourceArchitecture, entry);
-      if (!(await fs.pathExists(from))) continue;
+      if (!(await pathExists(from))) continue;
       const to = path.join(architecturePath, entry);
       if ((await fs.stat(from)).isDirectory()) await copyTreeInside(projectPath, from, to);
       else await copyFileInside(projectPath, from, to);
@@ -628,7 +645,7 @@ export class ArchitectureServer {
     await writeFileInside(projectPath, path.join(architecturePath, seed), strip(members));
     for (const [file, template] of Object.entries(fresh)) {
       const from = path.join(sourceArchitecture, template);
-      if (await fs.pathExists(from)) await copyFileInside(projectPath, from, path.join(architecturePath, file));
+      if (await pathExists(from)) await copyFileInside(projectPath, from, path.join(architecturePath, file));
     }
   }
 
@@ -650,7 +667,7 @@ export class ArchitectureServer {
       if (files.includes('package.json')) {
         analysis.packageManager = 'npm';
         analysis.languages.push('JavaScript');
-        const packageJson = await fs.readJson(path.join(projectPath, 'package.json'));
+        const packageJson = await readJson(path.join(projectPath, 'package.json'));
         
         // Detect frameworks
         const deps = { ...packageJson.dependencies, ...packageJson.devDependencies };
@@ -704,12 +721,12 @@ export class ArchitectureServer {
       
       // Check for tests
       analysis.hasTests = files.some(f => f.includes('test') || f.includes('spec')) ||
-                        await fs.pathExists(path.join(projectPath, 'tests')) ||
-                        await fs.pathExists(path.join(projectPath, 'test'));
+                        await pathExists(path.join(projectPath, 'tests')) ||
+                        await pathExists(path.join(projectPath, 'test'));
       
       // Check for CI
-      analysis.hasCI = await fs.pathExists(path.join(projectPath, '.github', 'workflows')) ||
-                      await fs.pathExists(path.join(projectPath, '.gitlab-ci.yml')) ||
+      analysis.hasCI = await pathExists(path.join(projectPath, '.github', 'workflows')) ||
+                      await pathExists(path.join(projectPath, '.gitlab-ci.yml')) ||
                       files.includes('.travis.yml');
       
       // Back-compat: keep a single `framework` (first detected) for any remaining
@@ -773,7 +790,7 @@ export class ArchitectureServer {
     }
 
     const projectPath = path.dirname(architecturePath);
-    if (await fs.pathExists(principlesPath)) {
+    if (await pathExists(principlesPath)) {
       await appendFileInside(projectPath, principlesPath, techSection);
     } else {
       // Canonical principles missing (structure created without a source) — write
@@ -806,7 +823,7 @@ Refer to \`.architecture/principles.md\` for architectural guidance.
 `;
     
     const projectPath = path.dirname(claudeMdPath);
-    if (await fs.pathExists(claudeMdPath)) {
+    if (await pathExists(claudeMdPath)) {
       const existingContent = await fs.readFile(claudeMdPath, 'utf8');
       if (!existingContent.includes('AI Software Architect Framework')) {
         await appendFileInside(projectPath, claudeMdPath, frameworkInstructions);
@@ -933,7 +950,7 @@ The AI Software Architect framework has been configured with:
     const { title, context, decision, consequences, supersedes, affects, projectPath } = args;
     const architecturePath = path.join(projectPath, ".architecture");
     
-    if (!(await fs.pathExists(architecturePath))) {
+    if (!(await pathExists(architecturePath))) {
       throw new Error("Architecture framework not set up. Run setup_architecture first.");
     }
 
@@ -1021,7 +1038,7 @@ The AI Software Architect framework has been configured with:
       path.join(__dirname, "..", ".architecture", "templates", "adr-template.md"),
     ];
     for (const candidate of candidates) {
-      if (await fs.pathExists(candidate)) return fs.readFile(candidate, "utf8");
+      if (await pathExists(candidate)) return fs.readFile(candidate, "utf8");
     }
     throw new Error("ADR template not found (.architecture/templates/adr-template.md). Framework may be incomplete.");
   }
@@ -1030,7 +1047,7 @@ The AI Software Architect framework has been configured with:
     const { projectPath } = args;
     const membersPath = path.join(projectPath, ".architecture", "members.yml");
     
-    if (!(await fs.pathExists(membersPath))) {
+    if (!(await pathExists(membersPath))) {
       return {
         content: [
           {
@@ -1086,7 +1103,7 @@ The AI Software Architect framework has been configured with:
       throw new Error("Pass a query, a filePath, or both.");
     }
     const adrDir = path.join(projectPath, ".architecture", "decisions", "adrs");
-    if (!(await fs.pathExists(adrDir))) {
+    if (!(await pathExists(adrDir))) {
       throw new Error("No ADR directory at .architecture/decisions/adrs. Run setup_architecture first.");
     }
     const index = loadAdrIndex(adrDir);
@@ -1102,7 +1119,7 @@ The AI Software Architect framework has been configured with:
     const { projectPath } = args;
     const architecturePath = path.join(projectPath, ".architecture");
 
-    if (!(await fs.pathExists(architecturePath))) {
+    if (!(await pathExists(architecturePath))) {
       return {
         content: [
           {
@@ -1122,21 +1139,21 @@ The AI Software Architect framework has been configured with:
 
     // Count ADRs
     const adrsPath = path.join(architecturePath, "decisions", "adrs");
-    if (await fs.pathExists(adrsPath)) {
+    if (await pathExists(adrsPath)) {
       const adrFiles = await fs.readdir(adrsPath);
       status.adrs = adrFiles.filter(f => f.endsWith('.md')).length;
     }
 
     // Count reviews
     const reviewsPath = path.join(architecturePath, "reviews");
-    if (await fs.pathExists(reviewsPath)) {
+    if (await pathExists(reviewsPath)) {
       const reviewFiles = await fs.readdir(reviewsPath);
       status.reviews = reviewFiles.filter(f => f.endsWith('.md')).length;
     }
 
     // Count members
     const membersPath = path.join(architecturePath, "members.yml");
-    if (await fs.pathExists(membersPath)) {
+    if (await pathExists(membersPath)) {
       const membersContent = await fs.readFile(membersPath, 'utf8');
       status.members = rosterEntries(membersContent).length;
     }
@@ -1158,7 +1175,7 @@ The AI Software Architect framework has been configured with:
   async frameworkDriftLine(architecturePath) {
     let installed = null;
     const configPath = path.join(architecturePath, "config.yml");
-    if (await fs.pathExists(configPath)) {
+    if (await pathExists(configPath)) {
       try {
         const config = yaml.parse(await fs.readFile(configPath, 'utf8')) || {};
         installed = config.version?.framework_version || null;
@@ -1177,7 +1194,7 @@ The AI Software Architect framework has been configured with:
     candidates.push(path.join(__dirname, "package.json"));
     for (const file of candidates) {
       try {
-        const data = await fs.readJson(file);
+        const data = await readJson(file);
         if (data.version) { current = data.version; break; }
       } catch {
         // try the next candidate
@@ -1204,7 +1221,7 @@ The AI Software Architect framework has been configured with:
     const { projectPath, enabled, intensity } = args;
     const architecturePath = path.join(projectPath, ".architecture");
 
-    if (!(await fs.pathExists(architecturePath))) {
+    if (!(await pathExists(architecturePath))) {
       throw new Error("Architecture framework not set up. Run setup_architecture first.");
     }
 
@@ -1221,9 +1238,9 @@ The AI Software Architect framework has been configured with:
     // serializer re-indents a comment block that dangles at the end of a nested
     // map, such as the commented-out examples under implementation:.)
     let configSourcePath;
-    if (await fs.pathExists(configPath)) {
+    if (await pathExists(configPath)) {
       configSourcePath = configPath;
-    } else if (await fs.pathExists(templatePath)) {
+    } else if (await pathExists(templatePath)) {
       // Seed from the template, comments included.
       configSourcePath = templatePath;
     } else {
@@ -1255,7 +1272,7 @@ The AI Software Architect framework has been configured with:
       const deferralsPath = path.join(architecturePath, "deferrals.md");
       const deferralsTemplatePath = path.join(architecturePath, "templates", "deferrals.md");
 
-      if (!(await fs.pathExists(deferralsPath)) && (await fs.pathExists(deferralsTemplatePath))) {
+      if (!(await pathExists(deferralsPath)) && (await pathExists(deferralsTemplatePath))) {
         await copyFileInside(projectPath, deferralsTemplatePath, deferralsPath);
       }
     }
@@ -1282,18 +1299,18 @@ The AI Software Architect framework has been configured with:
     const { projectPath, featureDescription } = args;
 
     // Validate project path
-    if (!fs.existsSync(projectPath)) {
+    if (!fsSync.existsSync(projectPath)) {
       throw new Error(`Project path does not exist: ${projectPath}`);
     }
 
     const archPath = path.join(projectPath, ".architecture");
-    if (!fs.existsSync(archPath)) {
+    if (!fsSync.existsSync(archPath)) {
       throw new Error(`No .architecture directory found at ${projectPath}. Run setup_architecture first.`);
     }
 
     // Read config.yml
     const configPath = path.join(archPath, "config.yml");
-    if (!fs.existsSync(configPath)) {
+    if (!fsSync.existsSync(configPath)) {
       return {
         content: [
           {
@@ -1304,7 +1321,7 @@ The AI Software Architect framework has been configured with:
       };
     }
 
-    const configContent = fs.readFileSync(configPath, "utf8");
+    const configContent = fsSync.readFileSync(configPath, "utf8");
     // An empty or comment-only config.yml parses to null.
     const config = yaml.parse(configContent) || {};
 
@@ -1717,7 +1734,7 @@ function isProcessEntrypoint(argvPath, moduleFile) {
   if (!argvPath) return false;
   const resolved = path.resolve(argvPath);
   try {
-    return fs.realpathSync(resolved) === fs.realpathSync(moduleFile);
+    return fsSync.realpathSync(resolved) === fsSync.realpathSync(moduleFile);
   } catch (error) {
     // Either path may be unreadable (deleted, permissions); fall back to the
     // literal compare rather than throwing during module evaluation. Say so on
@@ -1739,7 +1756,7 @@ if (isProcessEntrypoint(process.argv[1], __filename)) {
 // BEGIN adr-index (generated mirror of tools/lib/adr-index.js; the npm tarball
 // ships index.js alone and cannot import tools/. tools/test/adr-index-mirror.test.js
 // fails if the two drift. Edit the lib, then re-copy.)
-const { readdirSync, readFileSync, existsSync } = fs;
+const { readdirSync, readFileSync, existsSync } = fsSync;
 const { join } = path;
 
 // Read-side index over .architecture/decisions/adrs. Agents can create ADRs

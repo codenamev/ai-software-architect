@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+#### MCP output labels repo-controlled YAML and keeps it to one line per value (#110)
+`list_architecture_members` and `get_implementation_guidance` copied values from `.architecture/members.yml` and `config.yml` straight into their results. Anyone who can commit to the repository writes those files, so a `perspective:` or `influences:` entry could start its own line as a heading, a `---` fence, or text dressed up as a message to the model. Each value now goes through `projectField`, which turns control characters and line breaks into spaces and cuts anything over 500 characters. The longest shipped field is 280 characters, so canonical content is unchanged. Under its heading, each result now carries a quoted line that names the source file and says to apply the entries as project guidance that doesn't override the user. The trust assumption is written up in `mcp/README.md` ("Project-file trust"), and both tools' Returns sections say what changed. Regression tests are in `mcp/test/project-data-framing.test.js`.
+
 ## [1.7.0] - 2026-12-17
 
 ### Added

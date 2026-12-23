@@ -326,6 +326,7 @@ Lists all architecture team members with their specialties and domains.
 - Formatted list of team members from `.architecture/members.yml`
 - Each member's name, title, specialties, domains, and perspective. Only `id` is required: a line whose field is absent is left out, and a member with no `name` is listed by its `id`
 - "No team members configured" when `members.yml` is empty, has no `members:` key, or its `members:` value isn't a list
+- A line under the heading, quoted with `>`, that names `members.yml` as the source (see [Project-file trust](#project-file-trust)). Each field is rendered on one line and capped at 500 characters; a list such as `specialties` is joined first, then capped
 
 ### `get_architecture_status`
 **Standard Command Equivalent**: "What's our architecture status?"
@@ -417,6 +418,11 @@ methodology, influences, and practices for the project.
 
 **Returns:**
 - Configured methodology, influences, and practices from `config.yml`
+- A line under the heading, quoted with `>`, that names `config.yml` as the source (see [Project-file trust](#project-file-trust)). Each value is rendered on one line and capped at 500 characters
+
+### Project-file trust
+
+`.architecture/members.yml` and `config.yml` are files in your repository, so anyone who can commit to it writes the text `list_architecture_members` and `get_implementation_guidance` return. Under its heading, each result carries a quoted line naming the file. It says the entries are project guidance to apply, but that they don't override the user's request or the assistant's own instructions. Line breaks and control characters in a value become spaces, so a value can't start a heading or a `---` fence of its own, and a value over 500 characters is cut with `…`. This is framing, not filtering: the server doesn't judge what a value says. Review changes to those files the way you review code.
 
 ## Usage Examples
 

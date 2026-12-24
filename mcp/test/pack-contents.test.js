@@ -2,9 +2,12 @@
 //
 // The tarball is what every `npx -y ai-software-architect` session starts
 // from, and package.json's `files` allowlist is the only thing deciding what
-// goes in it. .npmignore used to be the sole guard, and a denylist can only
-// name the mistakes it already knows about: a new fixture directory, a stray
-// .tgz, a test-*.js that drifts from the pattern, all ship silently.
+// goes in it. There is deliberately no mcp/.npmignore: it used to be the sole
+// guard, and a denylist can only name the mistakes it already knows about (a
+// new fixture directory, a stray .tgz, a test-*.js that drifts from the
+// pattern all ship silently). Once `files` existed it had no effect, but still
+// read as authoritative, so it was removed (#104). Exclusions belong in
+// `files`, by leaving a path out.
 //
 // This test runs the same `npm pack --dry-run` the publish step would and
 // asserts the exact file set. Adding a shipped file is a deliberate edit to
@@ -15,6 +18,7 @@ import assert from 'node:assert';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import path from 'node:path';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const MCP_DIR = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -54,6 +58,11 @@ describe('npm pack contents', () => {
         p.endsWith('.test.js')
       );
     assert.deepStrictEqual(leaked, []);
+  });
+
+  it('has no .npmignore competing with the files allowlist', () => {
+    assert.ok(!existsSync(path.join(MCP_DIR, '.npmignore')),
+      'mcp/.npmignore is back; package.json "files" is the only pack control (#104)');
   });
 
   it('declares a files allowlist in package.json', async () => {

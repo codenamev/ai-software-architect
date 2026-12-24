@@ -5,8 +5,8 @@ import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
-import { ArchitectureServer, renderAdrFromTemplate } from '../../mcp/index.js';
-import { validateAdr } from '../lib/adr-validator.js';
+import { ArchitectureServer, renderAdrFromTemplate } from '../index.js';
+import { validateAdr } from '../../tools/lib/adr-validator.js';
 
 const CANONICAL_IDS = [
   'systems_architect', 'domain_expert', 'security_specialist', 'maintainability_expert',

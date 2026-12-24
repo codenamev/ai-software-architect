@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 
-// @modelcontextprotocol/sdk is NOT imported statically here.  Static imports
-// are resolved at module-load time, which means any consumer that imports
-// ArchitectureServer (e.g. the setup-fidelity integration test running inside
-// the tools/ package) would fail with ERR_MODULE_NOT_FOUND because the SDK
-// lives in mcp/node_modules, not tools/node_modules.  The setup-only methods
-// (setupArchitecture, createADR, …) do not need the SDK at all, so we defer
-// loading it until run() via dynamic import.
+// @modelcontextprotocol/sdk is NOT imported statically here: it is loaded by
+// dynamic import() inside _initServer()/run(). The setup-only methods
+// (setupArchitecture, createADR, …) do not need the SDK, so a consumer that
+// imports ArchitectureServer from a package where the SDK is not installed
+// still loads. The behaviour tests used to be that consumer, from tools/; they
+// now live in mcp/test (#117), next to the SDK.
 import fs from "node:fs/promises";
 import * as fsSync from "node:fs";
 import path from "path";

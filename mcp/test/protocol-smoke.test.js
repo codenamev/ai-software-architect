@@ -1,7 +1,7 @@
 // Protocol-level smoke test for the MCP server.
 //
-// The rest of the suite reaches ArchitectureServer's setup methods by importing
-// the class directly (tools/test/setup-fidelity.test.js), which never resolves
+// The behaviour tests reach ArchitectureServer's setup methods by importing
+// the class directly (setup-fidelity.test.js), which never resolves
 // @modelcontextprotocol/sdk - index.js loads it through dynamic import() inside
 // _initServer()/run(). That leaves the SDK, the request handlers, the advertised
 // schemas and the stdio transport with no coverage at all, so a dependency bump

@@ -1,26 +1,46 @@
 // setup_architecture must find the framework tree before it writes, and must
 // refuse, leaving the project untouched, when no tree is installed (#85).
 //
-// The server is spawned from a layout that mimics the published tarball as npx
-// lays it out: <cache>/node_modules/ai-software-architect/{index.js,package.json}
-// with its dependencies hoisted beside it. There path.resolve(__dirname, '..')
-// is a node_modules directory, not a framework root, which is the shape in
-// which the old shortcut copied every sibling package into the user's project
-// and left an empty .architecture/ skeleton that locked out the retry.
+// The server is spawned from the published tarball as npx lays it out: the
+// real `npm pack` output, unpacked to <cache>/node_modules/ai-software-architect/
+// with its dependencies hoisted beside it. In that layout
+// path.resolve(__dirname, '..') is a node_modules directory, not a framework
+// root, which is the shape in which the old shortcut copied every sibling
+// package into the user's project and left an empty .architecture/ skeleton
+// that locked out the retry.
+//
+// Unpacking the real tarball, not a hand-picked copy of index.js, means a new
+// file the server needs at runtime but the `files` allowlist leaves out fails
+// here, not on a user's machine after publish (#103).
 
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert';
-import { mkdtemp, rm, mkdir, copyFile, symlink, readdir, writeFile, cp } from 'node:fs/promises';
+import { mkdtemp, rm, mkdir, copyFile, symlink, readdir, writeFile, cp, rename } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js';
 
 const MCP_DIR = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const REPO_ROOT = path.dirname(MCP_DIR);
+const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const run = promisify(execFile);
+
+// `npm pack` the package into `dest` and unpack it to `pkgDir`, returning the
+// file list npm reports, so the fixture is exactly what `npm publish` ships.
+async function unpackTarball(dest, pkgDir) {
+  const { stdout } = await run(NPM, ['pack', '--json', '--ignore-scripts', '--pack-destination', dest],
+    { cwd: MCP_DIR, maxBuffer: 10 * 1024 * 1024, shell: process.platform === 'win32' });
+  const [{ filename, files }] = JSON.parse(stdout);
+  await run('tar', ['-xzf', path.join(dest, filename), '-C', dest]);
+  await rename(path.join(dest, 'package'), pkgDir);
+  return files.map(f => f.path);
+}
 
 // Spawn the server at `entry` with exactly `env` and return a connected client.
 // It starts in the temp directory, the default allowed root for the projects
@@ -72,10 +92,9 @@ describe('setup_architecture framework source discovery (#85)', () => {
   before(async () => {
     cacheDir = await mkdtemp(path.join(os.tmpdir(), 'asa-npx-'));
     const pkgDir = path.join(cacheDir, 'node_modules', 'ai-software-architect');
-    await mkdir(pkgDir, { recursive: true });
-    for (const f of ['index.js', 'package.json']) {
-      await copyFile(path.join(MCP_DIR, f), path.join(pkgDir, f));
-    }
+    await mkdir(path.dirname(pkgDir), { recursive: true });
+    const shipped = await unpackTarball(cacheDir, pkgDir);
+    assert.ok(shipped.includes('index.js'), `tarball has no entrypoint: ${shipped.join(', ')}`);
     // The package's dependencies, hoisted next to it as npm does.
     await symlink(path.join(MCP_DIR, 'node_modules'), path.join(pkgDir, 'node_modules'), 'dir');
     // A sibling package in the cache, the kind the old shortcut swept up.
@@ -120,6 +139,15 @@ describe('setup_architecture framework source discovery (#85)', () => {
         const result = await callSetup(client, project);
         assert.notStrictEqual(result.isError, true, `setup failed: ${result.content?.[0]?.text}`);
         await assertInstalled(project);
+
+        // The tool a user reaches for next must work from the tarball too.
+        const adr = await client.request({
+          method: 'tools/call',
+          params: { name: 'create_adr', arguments: { title: 'Use the tarball', context: 'c', decision: 'd', consequences: 'q', projectPath: project } },
+        }, CallToolResultSchema);
+        assert.notStrictEqual(adr.isError, true, `create_adr failed: ${adr.content?.[0]?.text}`);
+        const adrs = await readdir(path.join(project, '.architecture', 'decisions', 'adrs'));
+        assert.ok(adrs.some(f => /^ADR-\d{3}-use-the-tarball\.md$/.test(f)), `no ADR written: ${adrs.join(', ')}`);
       } finally {
         await client.close();
       }

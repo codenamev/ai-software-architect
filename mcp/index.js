@@ -206,6 +206,22 @@ async function writeFileInside(projectPath, target, content) {
   await fs.writeFile(await guardWriteTarget(projectPath, target), content);
 }
 
+// Write a file only if nothing is there yet. Returns "written", "same" (an
+// identical file already exists) or "differs" (an existing, different file
+// was kept) or "not-a-file" (a directory or other non-file is at the path;
+// it is left alone and reported as such, never as a content difference).
+async function writeNewFileInside(projectPath, target, content) {
+  const dest = await guardWriteTarget(projectPath, target);
+  try {
+    await fs.writeFile(dest, content, { flag: "wx" });
+    return "written";
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+  }
+  if (!(await fs.stat(dest)).isFile()) return "not-a-file";
+  return (await fs.readFile(dest, "utf8")) === content ? "same" : "differs";
+}
+
 async function appendFileInside(projectPath, target, content) {
   await fs.appendFile(await guardWriteTarget(projectPath, target), content);
 }
@@ -550,13 +566,32 @@ export class ArchitectureServer {
       const { generateAll } = libs;
       const seededMembersYaml = await fs.readFile(path.join(architecturePath, "members.yml"), "utf8");
       const subagents = generateAll(seededMembersYaml, { parse: yaml.parse });
+      // agents/ follows the .coding-assistants rule: a file the project already
+      // has is never overwritten (#101). agents/ is a common name for a
+      // project's own directory, so a same-named file that differs is kept
+      // and listed in the report rather than silently replaced.
       await ensureDirInside(projectPath, agentsDir);
+      let written = 0;
+      let same = 0;
+      const keptAgents = [];
+      const blockedAgents = [];
       for (const { filename, content } of subagents) {
-        await writeFileInside(projectPath, path.join(agentsDir, filename), content);
+        const outcome = await writeNewFileInside(projectPath, path.join(agentsDir, filename), content);
+        if (outcome === "written") written += 1;
+        else if (outcome === "same") same += 1;
+        else if (outcome === "differs") keptAgents.push(filename);
+        else blockedAgents.push(filename);
       }
       const seededRoster = (yaml.parse(seededMembersYaml)?.members || []).map((m) => m.id);
       results.push(`- Seeded ${seededRoster.length} architects: ${seededRoster.join(', ')}`);
-      results.push(`- Generated ${subagents.length} subagents in agents/`);
+      results.push(`- Subagents in agents/: ${written} written, ${same} already present and identical, ${keptAgents.length} kept because the project's own file differs` +
+        `${blockedAgents.length ? `, ${blockedAgents.length} skipped because something other than a file is at the path (${blockedAgents.join(', ')})` : ""}` +
+        ` (${subagents.length} generated)`);
+      const missing = [...keptAgents, ...blockedAgents];
+      if (missing.length) {
+        results.push(`- Not overwritten, so these members have no generated subagent in agents/: ${missing.join(', ')}. ` +
+          "To get them without touching your files, run the framework's `node tools/cli.js generate-subagents` from this project: it writes every member's subagent to .claude/agents/, where Claude Code loads project subagents.");
+      }
 
       // Step 6: Customize principles based on project
       results.push("\n📋 Customizing architectural principles...");

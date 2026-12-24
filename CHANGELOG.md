@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### `mcp/.npmignore` (#104)
 Since `package.json` gained a `files` allowlist (#89), the denylist had no effect on what ships, but it still read like the place to add an exclusion. It is deleted, and `pack-contents.test.js` now fails if it comes back. `npm pack --dry-run` lists the same three files before and after, so tests, coverage and editor files stay out exactly as before. To keep a file out of the package, leave it out of `files`.
 
+### Fixed
+
+#### `setup_architecture` no longer overwrites the project's own `agents/*.md` (#101)
+Setup copied `.coding-assistants/` additively but wrote the generated subagents into `agents/<id>.md` with a plain write, so a project that already had, say, its own `agents/security-specialist.md` lost it without a word. `agents/` now follows the same rule: an existing file is never overwritten. The report counts subagents as written, already present and identical, or kept because the project's own file differs (a directory at the path is reported separately, not as a difference), names every member left without a generated subagent, and points at `node tools/cli.js generate-subagents`, which writes them to `.claude/agents/` instead. The MCP README's **Creates** section now names all four places setup writes (`.architecture/`, `.coding-assistants/`, `agents/`, `CLAUDE.md`) and lists `agents/`.
+
 ## [1.7.0] - 2026-12-17
 
 ### Added

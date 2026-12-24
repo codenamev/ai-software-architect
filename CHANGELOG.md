@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+#### `fs-extra` dependency from the MCP server (#105)
+`mcp/index.js` used three functions only fs-extra provides (`pathExists`, `ensureDir`, `readJson`) and otherwise called its `fs` passthroughs. Each has a direct `node:fs` equivalent on the pinned Node >=22 engine: `fs/promises` and `node:fs` for the passthroughs, `mkdir({ recursive: true })` for `ensureDir`, and two small local helpers for `pathExists` and `readJson` that keep fs-extra's contracts (any access error reads as "missing"; a leading UTF-8 BOM is stripped before parsing). The package now has three runtime dependencies instead of four, and four transitive packages (`fs-extra`, `graceful-fs`, `jsonfile`, `universalify`) are gone from the lockfile. Tool behavior is unchanged.
+
 #### `mcp/.npmignore` (#104)
 Since `package.json` gained a `files` allowlist (#89), the denylist had no effect on what ships, but it still read like the place to add an exclusion. It is deleted, and `pack-contents.test.js` now fails if it comes back. `npm pack --dry-run` lists the same three files before and after, so tests, coverage and editor files stay out exactly as before. To keep a file out of the package, leave it out of `files`.
 

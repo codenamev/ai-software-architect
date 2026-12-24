@@ -556,11 +556,17 @@ To modify or extend the server:
 3. Add corresponding implementation methods
 4. Install dependencies with `npm install`, then run `npm test`
 
-`npm test` spawns the server over a real stdio transport and checks the
-handshake, the advertised tool set and schemas, a `tools/call` round-trip, and
-startup through a symlinked bin. The `validate-plugin` CI job gates on it, so
-run it before opening a pull request. Use `npm start` to drive the server by
-hand once the suite passes.
+`npm test` in `mcp/` is the gate for changes to `index.js`. It holds the tool
+behaviour tests (`setup_architecture` fidelity, `create_adr` rendering,
+`configure_pragmatic_mode`, write confinement), and it spawns the server over
+a real stdio transport to check the handshake, the advertised tool set and
+schemas, a `tools/call` round-trip, and startup through a symlinked bin. The
+`validate-plugin` CI job gates on it, so run it before opening a pull request.
+The suite also exercises `tools/lib/`: setup imports its subagent and roster
+modules, and `setup-fidelity.test.js` checks the ADRs it writes with
+`tools/lib/adr-validator.js`. So a `tools/lib/` change can fail `mcp/` tests,
+and if you changed `tools/lib/`, run `npm test` in `tools/` too. Use `npm start` to drive the server
+by hand once the suite passes.
 
 **Contributing**: Contributions welcome! Priority areas:
 - Pragmatic mode integration

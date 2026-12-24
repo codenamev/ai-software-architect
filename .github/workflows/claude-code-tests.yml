@@ -101,11 +101,11 @@ jobs:
         working-directory: tools
         run: npm test
 
-      # The tools suite reaches the MCP server by importing the class, which
-      # never resolves @modelcontextprotocol/sdk. This step spawns the server
-      # over a real stdio transport so the SDK, the request handlers and the
-      # entrypoint are covered too.
-      - name: Run MCP protocol smoke test
+      # The MCP server's own suite: behaviour tests that import the class
+      # (setup fidelity, configure_pragmatic_mode, write confinement) plus
+      # tests that spawn the server over a real stdio transport, so the SDK,
+      # the request handlers and the entrypoint are covered too.
+      - name: Run MCP server tests
         working-directory: mcp
         run: npm test
 

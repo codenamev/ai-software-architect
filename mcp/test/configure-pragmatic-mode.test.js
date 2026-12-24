@@ -4,7 +4,7 @@ import { mkdtemp, rm, readFile, writeFile, unlink } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
-import { ArchitectureServer } from '../../mcp/index.js';
+import { ArchitectureServer } from '../index.js';
 
 // Regression test for #26: configure_pragmatic_mode used to round-trip
 // config.yml through yaml.parse()/yaml.stringify(), which deleted every comment

@@ -97,6 +97,8 @@ mkdir -p .architecture/comparisons
 mkdir -p .architecture/agent_docs
 
 cp -r "$FRAMEWORK_ROOT/.architecture/templates" .architecture/templates
+# agent_docs/ is what the CLAUDE.md section (step 6) points at for commands.
+cp -R "$FRAMEWORK_ROOT/.architecture/agent_docs/." .architecture/agent_docs/
 cp "$FRAMEWORK_ROOT/.architecture/principles.md" .architecture/principles.md
 # members.yml is seeded, not copied: drops motivated_by refs to this framework's ADRs/issues.
 node "$TOOLS_CLI" seed-members "$FRAMEWORK_ROOT/.architecture/members.yml" .architecture/members.yml

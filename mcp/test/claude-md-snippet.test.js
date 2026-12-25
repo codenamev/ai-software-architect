@@ -77,9 +77,29 @@ describe('setupClaudeIntegration (#111)', () => {
     await writeFile(path.join(staleSource, CLAUDE_MD_SNIPPET_PATH),
       '# CLAUDE.md\n\n## Key Commands\n\n# TODO: Add specific installation commands\n');
     const claudeMd = await project('stale', '# Mine\n');
-    await new ArchitectureServer().setupClaudeIntegration(claudeMd, staleSource);
+    const note = await new ArchitectureServer().setupClaudeIntegration(claudeMd, staleSource);
     const text = await readFile(claudeMd, 'utf8');
     assert.doesNotMatch(text, /TODO/);
     assert.ok(text.endsWith(CLAUDE_MD_SNIPPET));
+    assert.match(note, /does not start with/, 'the fallback must be reported, not silent');
+  });
+
+  it('returns no note when the source simply has no snippet file', async () => {
+    const bareSource = path.join(dir, 'bare-source');
+    await mkdir(bareSource, { recursive: true });
+    const claudeMd = await project('bare', '# Mine\n');
+    const note = await new ArchitectureServer().setupClaudeIntegration(claudeMd, bareSource);
+    assert.strictEqual(note, null);
+    assert.ok((await readFile(claudeMd, 'utf8')).endsWith(CLAUDE_MD_SNIPPET));
+  });
+
+  it('reports a read error other than ENOENT instead of swallowing it', async () => {
+    const brokenSource = path.join(dir, 'broken-source');
+    // A directory where the snippet file should be: readFile fails with EISDIR.
+    await mkdir(path.join(brokenSource, CLAUDE_MD_SNIPPET_PATH), { recursive: true });
+    const claudeMd = await project('broken', '# Mine\n');
+    const note = await new ArchitectureServer().setupClaudeIntegration(claudeMd, brokenSource);
+    assert.match(note, /Could not read .*EISDIR/);
+    assert.ok((await readFile(claudeMd, 'utf8')).endsWith(CLAUDE_MD_SNIPPET));
   });
 });

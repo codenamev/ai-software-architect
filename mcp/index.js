@@ -104,7 +104,8 @@ export const ARCHITECTURE_INSTALL = {
 // because CLAUDE.md loads on every turn and ADR-005 budgets it; the command
 // catalogue stays in the on-demand agent_docs. Canonical text:
 // CLAUDE_MD_SNIPPET_PATH in the framework source; this copy is the fallback
-// for sources that predate it, and a test asserts the two are identical.
+// for sources that predate it. A test asserts this repo's file equals this
+// copy and stays one line of body; nothing enforces that on a user's tree.
 export const CLAUDE_MD_SNIPPET_PATH = path.join(".coding-assistants", "claude", "CLAUDE.md");
 export const CLAUDE_MD_MARKER = "## AI Software Architect Framework";
 export const CLAUDE_MD_SNIPPET = `${CLAUDE_MD_MARKER}
@@ -591,7 +592,8 @@ export class ArchitectureServer {
       
       // Step 8: Update CLAUDE.md if it exists
       results.push("\n📝 Configuring CLAUDE.md integration...");
-      await this.setupClaudeIntegration(claudeMdPath, frameworkSourcePath);
+      const claudeMdNote = await this.setupClaudeIntegration(claudeMdPath, frameworkSourcePath);
+      if (claudeMdNote) results.push(`- Note: ${claudeMdNote}`);
 
       // Step 9: Conduct initial architectural analysis
       results.push("\n🔍 Conducting initial architectural analysis...");
@@ -795,16 +797,26 @@ export class ArchitectureServer {
   
   // Append the framework's CLAUDE.md snippet. The text lives in one file,
   // .coding-assistants/claude/CLAUDE.md in the framework source (#111); the
-  // skill's customization guide mirrors it and a test keeps all three equal.
-  // A source that predates the snippet (its file is the old placeholder
-  // template, without the marker heading) gets CLAUDE_MD_SNIPPET instead, so
-  // a stale plugin tree never appends TODO placeholders to a user's CLAUDE.md.
+  // skill's customization guide mirrors it, and a test keeps the shipped file,
+  // the guide and CLAUDE_MD_SNIPPET equal (it checks this repo's copy, not a
+  // user's source tree). A source that predates the snippet (no file, or the old
+  // placeholder template without the marker heading) gets CLAUDE_MD_SNIPPET, so
+  // a stale plugin tree never appends TODO placeholders. Returns a note for the
+  // setup report whenever the built-in copy was used for any reason other than
+  // a missing file; any read error besides ENOENT is reported, not swallowed.
   async setupClaudeIntegration(claudeMdPath, frameworkSourcePath) {
     let snippet = CLAUDE_MD_SNIPPET;
+    let note = null;
+    const sourceFile = path.join(frameworkSourcePath, CLAUDE_MD_SNIPPET_PATH);
     try {
-      const fromSource = await fs.readFile(path.join(frameworkSourcePath, CLAUDE_MD_SNIPPET_PATH), 'utf8');
+      const fromSource = await fs.readFile(sourceFile, 'utf8');
       if (fromSource.startsWith(CLAUDE_MD_MARKER)) snippet = fromSource;
-    } catch { /* source has no snippet file; use the built-in copy */ }
+      else note = `${CLAUDE_MD_SNIPPET_PATH} in the framework source does not start with "${CLAUDE_MD_MARKER}" (an older framework tree?); appended the built-in snippet instead.`;
+    } catch (error) {
+      if (error.code !== 'ENOENT') {
+        note = `Could not read ${sourceFile} (${error.code || error.name}: ${error.message}); appended the built-in snippet instead.`;
+      }
+    }
     const frameworkInstructions = `\n\n${snippet.trimEnd()}\n`;
 
     const projectPath = path.dirname(claudeMdPath);
@@ -818,6 +830,7 @@ export class ArchitectureServer {
 
 Project instructions for Claude Code.${frameworkInstructions}`);
     }
+    return note;
   }
   
   async conductInitialAnalysis(architecturePath, projectPath, analysis) {

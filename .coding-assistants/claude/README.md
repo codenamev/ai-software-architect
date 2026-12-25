@@ -5,20 +5,14 @@ This directory contains configuration files for Claude Code integration with the
 ## Available Files
 
 ### `CLAUDE.md`
-Core configuration file that provides Claude Code with:
-- **Framework overview** and project context
-- **Setup recognition patterns** and automation process
-- **Architecture review workflows** and specialized review capabilities
-- **Command documentation** for framework usage
-- **Development guidelines** and architectural principles
+The section setup appends to a user's project `CLAUDE.md`, and its one canonical copy (#111). It is a heading and one sentence pointing at `.architecture/agent_docs/README.md` (commands and workflows) and `.architecture/principles.md`. It is a fragment to append, not a whole `CLAUDE.md`.
 
 ## Configuration Approach
 
-Claude Code uses a **single comprehensive configuration file** approach:
-- **CLAUDE.md** contains all framework guidance and commands
-- **Embedded documentation** provides context for architectural decisions
-- **Setup automation** handles framework installation and customization
-- **Dynamic member creation** allows specialized architecture roles
+`CLAUDE.md` loads on every turn, so the framework keeps its share of it small (ADR-005 budgets it at under 30 instructions):
+- **The appended section** says where the records are and where the commands are documented
+- **`.architecture/agent_docs/`** holds the command catalogue and procedures, read when an architecture task comes up
+- **Skills** carry the step-by-step behavior for setup, reviews, and ADRs
 
 ## Setup Process
 
@@ -64,14 +58,10 @@ Claude Code integrates with the `.architecture/` directory structure:
 
 ## User Project Integration
 
-During setup, Claude Code appends framework content to the user's existing CLAUDE.md file using the template from `../templates/claude-project-setup.md`. This ensures:
-- **Preservation** of existing project instructions
-- **Technology-specific customization** based on detected stack
-- **Relevant examples** for the user's project type
-- **Clear command documentation** for immediate framework usage
+During setup, the contents of [`CLAUDE.md`](CLAUDE.md) in this directory are appended to the user's existing `CLAUDE.md` (or a new one is created). Existing project instructions are kept, and a file that already has an `## AI Software Architect Framework` section is left alone.
 
 ## Documentation References
 
 - [Claude Code Documentation](https://docs.anthropic.com/en/docs/claude-code)
 - [AI Software Architect Framework](../../README.md)
-- [Setup Templates](../templates/claude-project-setup.md)
+- [Appended CLAUDE.md section](CLAUDE.md)

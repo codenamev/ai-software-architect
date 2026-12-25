@@ -13,11 +13,7 @@ Templates provide:
 ## Available Templates
 
 ### `claude-project-setup.md`
-Template for Claude Code integration containing:
-- **CLAUDE.md content** to append to user's project CLAUDE.md file
-- **Framework command examples** tailored to detected technology stack
-- **Customization guidelines** for project-specific adaptation
-- **Technology-specific examples** (Web, Mobile, Backend services)
+Points at the canonical `CLAUDE.md` section, [`../claude/CLAUDE.md`](../claude/CLAUDE.md), that setup appends to a user's project `CLAUDE.md`, and explains why it stays a short pointer.
 
 ### `cursor-project-setup.md`  
 Template for Cursor integration containing:

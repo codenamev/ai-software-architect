@@ -100,6 +100,19 @@ export const ARCHITECTURE_INSTALL = {
   empty: [path.join("decisions", "adrs"), "reviews", "recalibration", "comparisons"],
 };
 
+// The section setup appends to a project's CLAUDE.md (#111). A heading and one sentence,
+// because CLAUDE.md loads on every turn and ADR-005 budgets it; the command
+// catalogue stays in the on-demand agent_docs. Canonical text:
+// CLAUDE_MD_SNIPPET_PATH in the framework source; this copy is the fallback
+// for sources that predate it. A test asserts this repo's file equals this
+// copy and stays one line of body; nothing enforces that on a user's tree.
+export const CLAUDE_MD_SNIPPET_PATH = path.join(".coding-assistants", "claude", "CLAUDE.md");
+export const CLAUDE_MD_MARKER = "## AI Software Architect Framework";
+export const CLAUDE_MD_SNIPPET = `${CLAUDE_MD_MARKER}
+
+This project keeps its architecture decisions, reviews, and principles in \`.architecture/\` (AI Software Architect). Commands and workflows: \`.architecture/agent_docs/README.md\`. Principles to weigh changes against: \`.architecture/principles.md\`.
+`;
+
 // Never copied out of the framework tree, whatever directory they sit in: the
 // entries the repo's .gitignore hides that could carry a developer's secrets
 // or bulk (#98).
@@ -579,7 +592,8 @@ export class ArchitectureServer {
       
       // Step 8: Update CLAUDE.md if it exists
       results.push("\n📝 Configuring CLAUDE.md integration...");
-      await this.setupClaudeIntegration(claudeMdPath);
+      const claudeMdNote = await this.setupClaudeIntegration(claudeMdPath, frameworkSourcePath);
+      if (claudeMdNote) results.push(`- Note: ${claudeMdNote}`);
 
       // Step 9: Conduct initial architectural analysis
       results.push("\n🔍 Conducting initial architectural analysis...");
@@ -781,29 +795,30 @@ export class ArchitectureServer {
     }
   }
   
-  async setupClaudeIntegration(claudeMdPath) {
-    const frameworkInstructions = `
+  // Append the framework's CLAUDE.md snippet. The text lives in one file,
+  // .coding-assistants/claude/CLAUDE.md in the framework source (#111); the
+  // skill's customization guide mirrors it, and a test keeps the shipped file,
+  // the guide and CLAUDE_MD_SNIPPET equal (it checks this repo's copy, not a
+  // user's source tree). A source that predates the snippet (no file, or the old
+  // placeholder template without the marker heading) gets CLAUDE_MD_SNIPPET, so
+  // a stale plugin tree never appends TODO placeholders. Returns a note for the
+  // setup report whenever the built-in copy was used for any reason other than
+  // a missing file; any read error besides ENOENT is reported, not swallowed.
+  async setupClaudeIntegration(claudeMdPath, frameworkSourcePath) {
+    let snippet = CLAUDE_MD_SNIPPET;
+    let note = null;
+    const sourceFile = path.join(frameworkSourcePath, CLAUDE_MD_SNIPPET_PATH);
+    try {
+      const fromSource = await fs.readFile(sourceFile, 'utf8');
+      if (fromSource.startsWith(CLAUDE_MD_MARKER)) snippet = fromSource;
+      else note = `${CLAUDE_MD_SNIPPET_PATH} in the framework source does not start with "${CLAUDE_MD_MARKER}" (an older framework tree?); appended the built-in snippet instead.`;
+    } catch (error) {
+      if (error.code !== 'ENOENT') {
+        note = `Could not read ${sourceFile} (${error.code || error.name}: ${error.message}); appended the built-in snippet instead.`;
+      }
+    }
+    const frameworkInstructions = `\n\n${snippet.trimEnd()}\n`;
 
-## AI Software Architect Framework
-
-This project uses the AI Software Architect framework for structured architecture management.
-
-### Framework Usage
-- **Architecture Reviews**: "Start architecture review for version X.Y.Z" or "Review architecture for 'component'"
-- **Specialized Reviews**: "Ask Security Architect to review these code changes"
-- **ADR Creation**: "Create an ADR for 'topic'"
-- **Recalibration**: "Start architecture recalibration for 'feature name'"
-
-### Framework Structure
-- \`.architecture/decisions/\` - Architectural Decision Records
-- \`.architecture/principles.md\` - Architectural principles
-- \`.architecture/reviews/\` - Architecture review documents
-- \`.architecture/recalibration/\` - Implementation plans from reviews
-- \`.architecture/members.yml\` - Architecture team member definitions
-
-Refer to \`.architecture/principles.md\` for architectural guidance.
-`;
-    
     const projectPath = path.dirname(claudeMdPath);
     if (await fs.pathExists(claudeMdPath)) {
       const existingContent = await fs.readFile(claudeMdPath, 'utf8');
@@ -815,6 +830,7 @@ Refer to \`.architecture/principles.md\` for architectural guidance.
 
 Project instructions for Claude Code.${frameworkInstructions}`);
     }
+    return note;
   }
   
   async conductInitialAnalysis(architecturePath, projectPath, analysis) {

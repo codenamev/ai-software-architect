@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+#### One CLAUDE.md snippet, and it is a pointer (#111)
+The section setup appends to a project's `CLAUDE.md` had three sources with three wordings: a hardcoded block in `mcp/index.js`, a different template in the setup-architect skill's customization guide, and `.coding-assistants/claude/CLAUDE.md`, whose body was TODO placeholders. That last file is now the canonical snippet. `setup_architecture` reads it from the framework source, and the skill guide carries a verbatim copy; `mcp/test/claude-md-snippet.test.js` fails if this repo's file, the guide, or the server's built-in fallback drift apart. `.coding-assistants/templates/claude-project-setup.md`, a fourth template with its own command list, now points at the canonical file, and `.coding-assistants/claude/README.md` describes the file as what it is. The snippet also shrinks from about a dozen directive lines to a heading and one sentence pointing at `.architecture/agent_docs/README.md` and `principles.md`, because `CLAUDE.md` loads on every turn and ADR-005 budgets it. The command list stays in `agent_docs/`. A framework source old enough to still carry the placeholder file gets the built-in copy, so a stale plugin tree never appends TODOs; the setup report says when that happened, and a read error other than a missing file is reported rather than swallowed. The setup-architect skill now copies `agent_docs/` (it used to create the directory empty), so the pointer resolves on the skill path too. Projects whose `CLAUDE.md` already mentions "AI Software Architect Framework" are left alone, as before; to pick up the shorter text, delete the old section and append `.coding-assistants/claude/CLAUDE.md` by hand.
+
 ### Removed
 
 #### `mcp/.npmignore` (#104)

@@ -93,6 +93,11 @@ const SOURCE_NOT_FOUND_GUIDANCE =
 //   seed:  members.yml with this framework's provenance refs stripped (#147)
 //   fresh: deferrals.md, started from templates/deferrals.md
 //   empty: directories created empty, each with a .gitkeep so git keeps it
+// Root entries that mark a project as having tests (analyzeProject, #114).
+// Listed in mcp/README.md under "Project analysis"; keep the two in step.
+export const TEST_DIRS = new Set(['test', 'tests', 'spec', '__tests__']);
+export const TEST_CONFIG = /^(jest|vitest|karma|playwright|cypress)\.config\.[cm]?[jt]s$|^(pytest\.ini|conftest\.py|\.rspec|phpunit\.xml(\.dist)?)$/;
+
 export const ARCHITECTURE_INSTALL = {
   copy: ["templates", "agent_docs", "principles.md", "config.yml"],
   seed: "members.yml",
@@ -673,7 +678,9 @@ export class ArchitectureServer {
         // Gemfile-only Rails app is not missed (ADR-016).
         let gemfile = '';
         try { gemfile = await fs.readFile(path.join(projectPath, 'Gemfile'), 'utf8'); } catch { /* ignore */ }
-        if (/gem\s+['"]rails['"]/.test(gemfile) || files.includes('config/application.rb')) {
+        // readdir is not recursive, so config/application.rb needs its own
+        // check; `files.includes('config/application.rb')` could never match (#114).
+        if (/gem\s+['"]rails['"]/.test(gemfile) || await fs.pathExists(path.join(projectPath, 'config', 'application.rb'))) {
           analysis.frameworks.push('Rails');
         }
       }
@@ -701,10 +708,10 @@ export class ArchitectureServer {
         analysis.packageManager = 'go mod';
       }
       
-      // Check for tests
-      analysis.hasTests = files.some(f => f.includes('test') || f.includes('spec')) ||
-                        await fs.pathExists(path.join(projectPath, 'tests')) ||
-                        await fs.pathExists(path.join(projectPath, 'test'));
+      // Check for tests: a conventional test directory or a known test-runner
+      // config at the project root. Matching any name containing "test" or
+      // "spec" counted latest-notes.md or specification.md as a test suite (#114).
+      analysis.hasTests = files.some((f) => TEST_DIRS.has(f) || TEST_CONFIG.test(f));
       
       // Check for CI
       analysis.hasCI = await fs.pathExists(path.join(projectPath, '.github', 'workflows')) ||

@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### `mcp/.npmignore` (#104)
 Since `package.json` gained a `files` allowlist (#89), the denylist had no effect on what ships, but it still read like the place to add an exclusion. It is deleted, and `pack-contents.test.js` now fails if it comes back. `npm pack --dry-run` lists the same three files before and after, so tests, coverage and editor files stay out exactly as before. To keep a file out of the package, leave it out of `files`.
 
+### Fixed
+
+#### `setup_architecture` project detection: Rails from `config/application.rb`, and no more "has tests" from a filename (#114)
+Two heuristics in `analyzeProject` couldn't do what they claimed. Rails detection checked `files.includes('config/application.rb')` against a non-recursive `readdir`, which never lists a nested path, so a Rails app whose `Gemfile` doesn't say `gem 'rails'` went undetected. It now checks that the file exists. Test detection matched any root entry containing "test" or "spec", so `latest-notes.md` or `specification.md` marked a project as tested and changed the initial analysis. It now needs a `test/`, `tests/`, `spec/` or `__tests__/` entry, or a known runner config (`jest.config.js`, `pytest.ini`, `.rspec` and the like). `mcp/README.md` lists every detection rule and drops "best-in-class".
+
 ## [1.7.0] - 2026-12-17
 
 ### Added

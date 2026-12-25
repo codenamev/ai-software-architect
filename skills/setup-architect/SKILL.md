@@ -156,10 +156,7 @@ These are defaults. Where the repo already shows a convention (service objects, 
 
 ### 6. Update CLAUDE.md Integration
 
-If `CLAUDE.md` exists in project root, append framework usage section:
-- Available commands
-- Where to find documentation
-- How to invoke skills
+If `CLAUDE.md` exists in project root, append the framework's short pointer section (where the records live, where the commands are documented). Copy it verbatim from the template; don't expand it into a command list, because `CLAUDE.md` loads on every turn.
 
 **Template**: [references/customization-guide.md § Update CLAUDE.md](references/customization-guide.md#update-claudemd-integration)
 

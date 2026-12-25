@@ -100,6 +100,18 @@ export const ARCHITECTURE_INSTALL = {
   empty: [path.join("decisions", "adrs"), "reviews", "recalibration", "comparisons"],
 };
 
+// The section setup appends to a project's CLAUDE.md (#111). Two lines,
+// because CLAUDE.md loads on every turn and ADR-005 budgets it; the command
+// catalogue stays in the on-demand agent_docs. Canonical text:
+// CLAUDE_MD_SNIPPET_PATH in the framework source; this copy is the fallback
+// for sources that predate it, and a test asserts the two are identical.
+export const CLAUDE_MD_SNIPPET_PATH = path.join(".coding-assistants", "claude", "CLAUDE.md");
+export const CLAUDE_MD_MARKER = "## AI Software Architect Framework";
+export const CLAUDE_MD_SNIPPET = `${CLAUDE_MD_MARKER}
+
+This project keeps its architecture decisions, reviews, and principles in \`.architecture/\` (AI Software Architect). Commands and workflows: \`.architecture/agent_docs/README.md\`. Principles to weigh changes against: \`.architecture/principles.md\`.
+`;
+
 // Never copied out of the framework tree, whatever directory they sit in: the
 // entries the repo's .gitignore hides that could carry a developer's secrets
 // or bulk (#98).
@@ -579,7 +591,7 @@ export class ArchitectureServer {
       
       // Step 8: Update CLAUDE.md if it exists
       results.push("\n📝 Configuring CLAUDE.md integration...");
-      await this.setupClaudeIntegration(claudeMdPath);
+      await this.setupClaudeIntegration(claudeMdPath, frameworkSourcePath);
 
       // Step 9: Conduct initial architectural analysis
       results.push("\n🔍 Conducting initial architectural analysis...");
@@ -781,29 +793,20 @@ export class ArchitectureServer {
     }
   }
   
-  async setupClaudeIntegration(claudeMdPath) {
-    const frameworkInstructions = `
+  // Append the framework's CLAUDE.md snippet. The text lives in one file,
+  // .coding-assistants/claude/CLAUDE.md in the framework source (#111); the
+  // skill's customization guide mirrors it and a test keeps all three equal.
+  // A source that predates the snippet (its file is the old placeholder
+  // template, without the marker heading) gets CLAUDE_MD_SNIPPET instead, so
+  // a stale plugin tree never appends TODO placeholders to a user's CLAUDE.md.
+  async setupClaudeIntegration(claudeMdPath, frameworkSourcePath) {
+    let snippet = CLAUDE_MD_SNIPPET;
+    try {
+      const fromSource = await fs.readFile(path.join(frameworkSourcePath, CLAUDE_MD_SNIPPET_PATH), 'utf8');
+      if (fromSource.startsWith(CLAUDE_MD_MARKER)) snippet = fromSource;
+    } catch { /* source has no snippet file; use the built-in copy */ }
+    const frameworkInstructions = `\n\n${snippet.trimEnd()}\n`;
 
-## AI Software Architect Framework
-
-This project uses the AI Software Architect framework for structured architecture management.
-
-### Framework Usage
-- **Architecture Reviews**: "Start architecture review for version X.Y.Z" or "Review architecture for 'component'"
-- **Specialized Reviews**: "Ask Security Architect to review these code changes"
-- **ADR Creation**: "Create an ADR for 'topic'"
-- **Recalibration**: "Start architecture recalibration for 'feature name'"
-
-### Framework Structure
-- \`.architecture/decisions/\` - Architectural Decision Records
-- \`.architecture/principles.md\` - Architectural principles
-- \`.architecture/reviews/\` - Architecture review documents
-- \`.architecture/recalibration/\` - Implementation plans from reviews
-- \`.architecture/members.yml\` - Architecture team member definitions
-
-Refer to \`.architecture/principles.md\` for architectural guidance.
-`;
-    
     const projectPath = path.dirname(claudeMdPath);
     if (await fs.pathExists(claudeMdPath)) {
       const existingContent = await fs.readFile(claudeMdPath, 'utf8');

@@ -361,46 +361,26 @@ Read the repo before seeding these. If it already has `app/services/`, `app/oper
 
 ## Update CLAUDE.md Integration
 
-If your project has a `CLAUDE.md` file for Claude Code integration, append framework usage instructions.
+If your project has a `CLAUDE.md` file for Claude Code integration, append the framework's short pointer section to it. Skip this if the file already has an `## AI Software Architect Framework` section.
 
 ### Template
 
-Add this section to your project's `CLAUDE.md`:
+Append this section to your project's `CLAUDE.md`, exactly as written. It is the same text the MCP `setup_architecture` tool appends; the canonical copy is `.coding-assistants/claude/CLAUDE.md` in the framework repository, and a test keeps this block identical to it.
 
 ```markdown
 ## AI Software Architect Framework
 
-This project uses the AI Software Architect framework for architectural decision tracking and reviews.
-
-### Available Commands
-
-- **Create ADR**: "Create ADR for [decision]"
-- **Architecture Review**: "Start architecture review for version X.Y.Z"
-- **Specialist Review**: "Ask [specialist role] to review [target]"
-- **Implementation**: "Implement [feature] as the architects"
-- **List Members**: "List architecture members"
-- **Status**: "What's our architecture status?"
-
-### Documentation
-
-All architecture documentation is in `.architecture/`:
-- **ADRs**: `.architecture/decisions/adrs/`
-- **Reviews**: `.architecture/reviews/`
-- **Principles**: `.architecture/principles.md`
-- **Team**: `.architecture/members.yml`
+This project keeps its architecture decisions, reviews, and principles in `.architecture/` (AI Software Architect). Commands and workflows: `.architecture/agent_docs/README.md`. Principles to weigh changes against: `.architecture/principles.md`.
 ```
 
 ### Important Notes
 
-**Do NOT include**:
+`CLAUDE.md` loads on every turn, so the section stays a pointer. The command catalogue lives in `.architecture/agent_docs/`, which the assistant reads only when an architecture task comes up; the framework budgets `CLAUDE.md` at under 30 instructions (ADR-005).
+
+**Do NOT add**:
+- A command list (it is in `agent_docs/README.md`)
 - Setup instructions (setup is one-time)
 - Framework internals
-- Implementation details
-
-**DO include**:
-- Usage commands
-- Where to find documentation
-- How to invoke skills
 
 ### Location
 
@@ -477,7 +457,7 @@ After installation, customize:
 - [ ] Add technology-specific members to `.architecture/members.yml`
 - [ ] Add framework-specific principles to `.architecture/principles.md`
 - [ ] Update `.architecture/config.yml` with team preferences
-- [ ] Append framework usage to `CLAUDE.md` (if exists)
+- [ ] Append the framework pointer to `CLAUDE.md` (if exists)
 - [ ] Review and adjust pragmatic mode settings
 - [ ] Configure implementation methodology (if using)
 - [ ] Run initial system analysis

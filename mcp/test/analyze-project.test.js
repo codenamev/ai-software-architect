@@ -38,6 +38,7 @@ describe('analyzeProject detection (#114)', () => {
   it('does not count files that merely contain "test" or "spec" in their names', async () => {
     const analysis = await fixture('no-tests', {
       'latest-notes.md': '', 'specification.md': '', 'contest.txt': '', 'inspector.js': '',
+      'testing.md': '', 'spec-notes.md': '', 'attest.py': '',
     });
     assert.strictEqual(analysis.hasTests, false);
   });
@@ -53,6 +54,14 @@ describe('analyzeProject detection (#114)', () => {
     ['conftest.py', { 'conftest.py': '' }],
     ['.rspec', { '.rspec': '' }],
     ['phpunit.xml.dist', { 'phpunit.xml.dist': '' }],
+    ['karma.conf.js', { 'karma.conf.js': '' }],
+    ['a Tests/ directory', { Tests: null }],
+    ['src/test/ (Maven/Gradle)', { 'src/test': null }],
+    ['a root foo_test.go', { 'foo_test.go': '' }],
+    ['a root test_app.py', { 'test_app.py': '' }],
+    ['a root app.test.js', { 'app.test.js': '' }],
+    ['a root widget.spec.tsx', { 'widget.spec.tsx': '' }],
+    ['a root user_spec.rb', { 'user_spec.rb': '' }],
   ]) {
     it(`counts ${label} as tests`, async () => {
       const analysis = await fixture(`tests-${label.replace(/\W+/g, '-')}`, entries);

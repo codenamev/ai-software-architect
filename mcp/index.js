@@ -85,6 +85,14 @@ const SOURCE_NOT_FOUND_GUIDANCE =
   "       /plugin install ai-software-architect@ai-software-architect\n" +
   "  2. Point CLAUDE_PLUGIN_ROOT at a clone of https://github.com/codenamev/ai-software-architect";
 
+// Root entries that mark a project as having tests (analyzeProject, #114):
+// a conventional test directory, a known runner config, or a test file named
+// by its ecosystem's convention. Listed in mcp/README.md under "Project
+// analysis"; keep the two in step.
+const TEST_DIRS = new Set(['test', 'tests', 'spec', '__tests__', 'Tests']);
+const TEST_CONFIG = /^((jest|vitest|playwright|cypress)\.config\.[cm]?[jt]s|karma\.conf\.[cm]?[jt]s|pytest\.ini|conftest\.py|\.rspec|phpunit\.xml(\.dist)?)$/;
+const TEST_FILE = /(_test\.(go|py|rb)|_spec\.rb|\.(test|spec)\.[cm]?[jt]sx?)$|^test_.+\.py$/;
+
 // What setup installs into <project>/.architecture, mirroring step 3 of
 // skills/setup-architect/SKILL.md (#9). The framework's own work product (its
 // ADRs, reviews, deferrals log, research, comparisons) is never copied: a new
@@ -93,11 +101,6 @@ const SOURCE_NOT_FOUND_GUIDANCE =
 //   seed:  members.yml with this framework's provenance refs stripped (#147)
 //   fresh: deferrals.md, started from templates/deferrals.md
 //   empty: directories created empty, each with a .gitkeep so git keeps it
-// Root entries that mark a project as having tests (analyzeProject, #114).
-// Listed in mcp/README.md under "Project analysis"; keep the two in step.
-export const TEST_DIRS = new Set(['test', 'tests', 'spec', '__tests__']);
-export const TEST_CONFIG = /^(jest|vitest|karma|playwright|cypress)\.config\.[cm]?[jt]s$|^(pytest\.ini|conftest\.py|\.rspec|phpunit\.xml(\.dist)?)$/;
-
 export const ARCHITECTURE_INSTALL = {
   copy: ["templates", "agent_docs", "principles.md", "config.yml"],
   seed: "members.yml",
@@ -711,7 +714,8 @@ export class ArchitectureServer {
       // Check for tests: a conventional test directory or a known test-runner
       // config at the project root. Matching any name containing "test" or
       // "spec" counted latest-notes.md or specification.md as a test suite (#114).
-      analysis.hasTests = files.some((f) => TEST_DIRS.has(f) || TEST_CONFIG.test(f));
+      analysis.hasTests = files.some((f) => TEST_DIRS.has(f) || TEST_CONFIG.test(f) || TEST_FILE.test(f)) ||
+                        await fs.pathExists(path.join(projectPath, 'src', 'test'));
       
       // Check for CI
       analysis.hasCI = await fs.pathExists(path.join(projectPath, '.github', 'workflows')) ||

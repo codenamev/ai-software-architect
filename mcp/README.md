@@ -276,7 +276,11 @@ Sets up the AI Software Architect framework in your project with full customizat
 - `.architecture/reviews/initial-system-analysis.md` - Comprehensive initial assessment
 
 **MCP-Specific Features:**
-- Advanced project analysis (language/framework detection)
+- Project analysis (language/framework detection), from files at the project root only:
+  - **Languages and package managers**: `package.json` (JavaScript/npm, plus TypeScript with a `typescript` dependency or `tsconfig.json`), `Gemfile` or `Rakefile` (Ruby/bundler), `requirements.txt`, `pyproject.toml` or `setup.py` (Python/pip), `pom.xml` (Java/maven), `Cargo.toml` (Rust), `go.mod` (Go)
+  - **Frameworks**: Next.js, React, Vue, Angular, Express from `package.json` dependencies; in a Ruby project (a `Gemfile` or `Rakefile` is present), Rails from `gem 'rails'` in the `Gemfile` or a `config/application.rb`; Django from `manage.py`, Flask from `app.py`; Spring Boot for any `pom.xml`
+  - **Tests**: a `test/`, `tests/`, `spec/`, `__tests__/` or `Tests/` directory, a `src/test/` directory (Maven/Gradle), a known runner config (`{jest,vitest,playwright,cypress}.config.*`, `karma.conf.*`, `pytest.ini`, `conftest.py`, `.rspec`, `phpunit.xml`, `phpunit.xml.dist`), or a root test file named by convention (`*_test.go`, `test_*.py`, `*_test.py`, `*_test.rb`, `*_spec.rb`, `*.test.*` or `*.spec.*` with a `.js`, `.jsx`, `.ts`, `.tsx`, `.cjs`, `.mjs`, `.cts` or `.mts` extension). A name that merely contains "test" or "spec" doesn't count
+  - **CI**: `.github/workflows/`, `.gitlab-ci.yml` or `.travis.yml`
 - Automatic member customization based on tech stack
 - Initial architectural analysis from all team members
 
@@ -514,7 +518,7 @@ and pragmatic enforcement (Tier 2) are delivered by the plugin/Skills, not MCP
 - **Health Analysis**: Basic status counts only (no health scoring or recommendations)
 
 ### MCP-Specific Advantages
-- **Advanced Project Analysis**: Best-in-class language/framework detection
+- **Project Analysis**: Root-level language, framework, test and CI detection (rules listed under `setup_architecture`)
 - **Initial System Analysis**: Automatically created during setup
 - **Programmatic Access**: Can be called from scripts and automation
 - **Precise Control**: Exact parameters for each tool

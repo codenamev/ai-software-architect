@@ -1353,18 +1353,9 @@ The AI Software Architect framework has been configured with:
       report.push(`**Primary Approach**: ${impl.methodology}`);
       report.push("");
 
-      const methodologies = {
-        TDD: "Test-Driven Development: Write tests first, red-green-refactor cycle",
-        BDD: "Behavior-Driven Development: Behavior-focused tests, outside-in development",
-        DDD: "Domain-Driven Design: Focus on domain modeling, bounded contexts, ubiquitous language",
-        "Test-Last": "Implementation first, comprehensive tests after",
-        Exploratory: "Experiment with approaches, iterate and learn, codify successful patterns"
-      };
-
-      if (methodologies[impl.methodology]) {
-        report.push(`**Description**: ${methodologies[impl.methodology]}`);
-        report.push("");
-      }
+      // No description dictionary here (#112): the one-liners live in the
+      // comments above `methodology:` in config.yml, which the user edits, and a
+      // second copy in code had already drifted from them.
     }
 
     // Influences

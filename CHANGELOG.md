@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+#### `get_implementation_guidance` prints the methodology name only (#112)
+The tool carried its own one-line description of each methodology (TDD, BDD, DDD, Test-Last, Exploratory), duplicating the comments above `methodology:` in `config.yml`, and the two had already drifted ("red-green-refactor cycle" against "red-green-refactor", two different DDD summaries). The dictionary is gone: the report still prints `**Primary Approach**: <methodology>`, and the descriptions live only in `config.yml`, where the user picks one. Adding a methodology now means editing one file. A custom methodology already got no description, so nothing about it changes.
+
 ### Removed
 
 #### `mcp/.npmignore` (#104)

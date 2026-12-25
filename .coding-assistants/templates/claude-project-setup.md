@@ -4,4 +4,4 @@ The section appended to a user's project `CLAUDE.md` during setup is no longer k
 
 The section is deliberately a short pointer. `CLAUDE.md` loads on every turn, and the framework budgets it at under 30 instructions (ADR-005), so the command catalogue lives in `.architecture/agent_docs/README.md`, which is read on demand. Don't paste a command list into the user's `CLAUDE.md`.
 
-If the user's `CLAUDE.md` already has an `## AI Software Architect Framework` section, leave it alone.
+If the user's `CLAUDE.md` already mentions "AI Software Architect Framework" (setup checks for that phrase), leave it alone.

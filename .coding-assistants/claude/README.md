@@ -58,7 +58,7 @@ Claude Code integrates with the `.architecture/` directory structure:
 
 ## User Project Integration
 
-During setup, the contents of [`CLAUDE.md`](CLAUDE.md) in this directory are appended to the user's existing `CLAUDE.md` (or a new one is created). Existing project instructions are kept, and a file that already has an `## AI Software Architect Framework` section is left alone.
+During setup, the contents of [`CLAUDE.md`](CLAUDE.md) in this directory are appended to the user's existing `CLAUDE.md` (or a new one is created). Existing project instructions are kept, and a file that already mentions "AI Software Architect Framework" is left alone.
 
 ## Documentation References
 

@@ -100,7 +100,7 @@ export const ARCHITECTURE_INSTALL = {
   empty: [path.join("decisions", "adrs"), "reviews", "recalibration", "comparisons"],
 };
 
-// The section setup appends to a project's CLAUDE.md (#111). Two lines,
+// The section setup appends to a project's CLAUDE.md (#111). A heading and one sentence,
 // because CLAUDE.md loads on every turn and ADR-005 budgets it; the command
 // catalogue stays in the on-demand agent_docs. Canonical text:
 // CLAUDE_MD_SNIPPET_PATH in the framework source; this copy is the fallback

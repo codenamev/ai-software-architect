@@ -101,3 +101,58 @@ describe('configure_pragmatic_mode preserves config.yml comments (#26)', () => {
       'a parse failure must leave the file untouched');
   });
 });
+
+// #113: the success text used to promise behaviour nothing delivers: create_adr
+// "participating" (the MCP tool never reads config.yml), and hand-editable
+// Thresholds and Review phases keys that #157 removed as unread. These tests
+// pin the text to what the config and the skills actually contain.
+describe('configure_pragmatic_mode success text names only real settings and flows (#113)', () => {
+  let dir;
+  let server;
+
+  const textOf = (result) => result.content.map((c) => c.text).join('\n');
+
+  before(async () => {
+    dir = await mkdtemp(path.join(os.tmpdir(), 'asa-config-text-'));
+    server = new ArchitectureServer();
+    await server.setupArchitecture({ projectPath: dir });
+  });
+
+  after(async () => { if (dir) await rm(dir, { recursive: true, force: true }); });
+
+  it('every pragmatic_mode key it tells users to edit exists in the seeded config', async () => {
+    const text = textOf(await server.configurePragmaticMode({ projectPath: dir, enabled: true }));
+    const cfg = parseYaml(await readFile(path.join(dir, '.architecture', 'config.yml'), 'utf8'));
+
+    const named = [...text.matchAll(/`(pragmatic_mode(?:\.\w+)+)`/g)].map((m) => m[1]);
+    assert.ok(named.length >= 3, `expected the edit list to name config keys, got ${JSON.stringify(named)}`);
+    for (const key of named) {
+      const value = key.split('.').reduce((node, part) => node?.[part], cfg);
+      assert.notStrictEqual(value, undefined, `${key} is named in the success text but absent from config.yml`);
+    }
+    assert.doesNotMatch(text, /Thresholds|Review phases/, 'keys removed in #157 must not be advertised');
+    // The 1.5 target is skill guidance (create-adr, pragmatic-guard), not a key.
+    assert.match(text, /ratio below 1\.5; this is not a config\.yml setting/);
+    assert.match(text, /This tool only writes the setting/);
+  });
+
+  it('lists only skills that exist and read pragmatic_mode, and says create_adr does not', async () => {
+    const text = textOf(await server.configurePragmaticMode({ projectPath: dir, enabled: true }));
+    const skillsDir = path.resolve(import.meta.dirname, '../../skills');
+
+    const skills = [...text.matchAll(/the ([a-z-]+) skill/g)].map((m) => m[1]);
+    assert.ok(skills.length >= 1, 'expected Next Steps to name at least one skill');
+    for (const skill of skills) {
+      const body = await readFile(path.join(skillsDir, skill, 'SKILL.md'), 'utf8');
+      assert.match(body, /pragmatic_mode/, `${skill} is listed but its SKILL.md never reads pragmatic_mode`);
+    }
+    assert.doesNotMatch(text, /specialist-review/, 'specialist-review does not consult pragmatic_mode');
+    assert.match(text, /create_adr MCP tool .* does not read this setting/);
+  });
+
+  it('keeps the disabled message free of participation claims', async () => {
+    const text = textOf(await server.configurePragmaticMode({ projectPath: dir, enabled: false }));
+    assert.match(text, /Pragmatic Mode is disabled/);
+    assert.doesNotMatch(text, /now include the Pragmatic Enforcer/);
+  });
+});

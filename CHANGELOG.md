@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+#### `configure_pragmatic_mode` success text names only real settings and flows (#113)
+The message said the Pragmatic Enforcer would take part in "ADR creation (create_adr)" and in specialist reviews, but neither the `create_adr` MCP tool nor the `specialist-review` skill reads `pragmatic_mode`. It also told users to hand-edit "Thresholds" and "Review phases", two keys #157 removed because nothing read them. Next Steps now lists the flows that do read the setting (the `architecture-review`, `create-adr` and `pragmatic-guard` skills) and says the `create_adr` tool doesn't. The "How Pragmatic Mode Works" intro now says the tool only writes the setting, that the enforcer runs in the plugin's skills, and that the 1.5 ratio is the skills' fixed target rather than a config key. The edit list names the three keys that exist (`exemptions`, `triggers`, `behavior.track_deferrals`). New cases in `configure-pragmatic-mode.test.js` check every named key against the seeded config and every named skill against its `SKILL.md`.
+
 ### Removed
 
 #### `mcp/.npmignore` (#104)

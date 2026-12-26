@@ -9,6 +9,13 @@ import { join } from 'node:path';
 // optional `affects:` globs against a file path. No embeddings.
 
 const ADR_FILE = /^ADR-(\d{3})-[a-z0-9-]+\.md$/;
+
+// The one definition of "an ADR file": ADR-NNN-kebab-slug.md. The validator,
+// the read index and get_architecture_status all use it, so the status count,
+// the searchable set and validate-adr agree on what counts (#116).
+export function isAdrFilename(filename) {
+  return ADR_FILE.test(filename);
+}
 const ADR_REF = /^ADR-\d{3}$/;
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 const STOPWORDS = new Set([
@@ -43,7 +50,7 @@ export function parseAdr(filename, content) {
 export function loadAdrIndex(adrDir) {
   if (!existsSync(adrDir)) return [];
   return readdirSync(adrDir)
-    .filter(f => ADR_FILE.test(f))
+    .filter(isAdrFilename)
     .sort()
     .map(f => parseAdr(f, readFileSync(join(adrDir, f), 'utf8')))
     .filter(Boolean);

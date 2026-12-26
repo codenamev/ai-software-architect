@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+#### One definition of an ADR file across status, search and validation (#116)
+`get_architecture_status` counted every `.md` in `decisions/adrs/` as an ADR and every `.md` in `reviews/` as a review. So `example-pragmatic-caching-layer.md` or a legacy `0001-slug.md` raised "ADRs Created", and the analysis that setup writes raised "Reviews Conducted". `tools/lib/adr-index.js` now exports `isAdrFilename()` (`ADR-NNN-kebab-slug.md`), mirrored into `mcp/index.js`. The validator, the read index and the status count all use it. Other `.md` files in the ADR folder are reported as a separate number, and `initial-system-analysis.md` isn't counted as a review. The `architecture-status` skill counts the same way. `create_adr` numbering still reads the wider set on purpose, so a number held by a legacy file is never reused.
+
 ### Removed
 
 #### `mcp/.npmignore` (#104)

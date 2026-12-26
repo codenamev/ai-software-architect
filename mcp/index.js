@@ -30,6 +30,8 @@ const PLUGIN_NAME = "ai-software-architect";
 const SOURCE_SENTINEL = path.join(".architecture", "templates", "adr-template.md");
 const SETUP_LIBS = ["subagent-generator.js", "roster-seeding.js"];
 const PLUGIN_WALK_DEPTH = 5;
+// Written by setup_architecture; not counted as a conducted review.
+const SETUP_ANALYSIS_FILE = "initial-system-analysis.md";
 
 function subdirectories(dir) {
   try {
@@ -923,7 +925,7 @@ The AI Software Architect framework has been configured with:
     
     await writeFileInside(
       projectPath,
-      path.join(architecturePath, "reviews", "initial-system-analysis.md"),
+      path.join(architecturePath, "reviews", SETUP_ANALYSIS_FILE),
       analysisContent
     );
   }
@@ -943,6 +945,9 @@ The AI Software Architect framework has been configured with:
     // Both filename styles count toward the sequence: the documented
     // ADR-XXX-slug.md (mcp/README.md, create-adr skill, tools/lib/adr-validator.js)
     // and the bare 0001-slug.md this tool emitted before it followed its own docs.
+    // This set is deliberately wider than isAdrFilename(): a number already taken
+    // by a legacy file must never be reused, even though status counts and
+    // validate-adr only recognise ADR-NNN-slug.md (#116).
     const adrNumbers = existingADRs
       .map(file => file.match(/^(?:ADR-)?(\d+)/i))
       .filter(Boolean)
@@ -1115,6 +1120,7 @@ The AI Software Architect framework has been configured with:
     const status = {
       setup: true,
       adrs: 0,
+      otherAdrDirFiles: 0,
       reviews: 0,
       members: 0,
     };
@@ -1122,15 +1128,23 @@ The AI Software Architect framework has been configured with:
     // Count ADRs
     const adrsPath = path.join(architecturePath, "decisions", "adrs");
     if (await fs.pathExists(adrsPath)) {
-      const adrFiles = await fs.readdir(adrsPath);
-      status.adrs = adrFiles.filter(f => f.endsWith('.md')).length;
+      const mdFiles = (await fs.readdir(adrsPath)).filter(f => f.endsWith('.md'));
+      // Count only ADR-NNN-slug.md, the same set validate-adr accepts and
+      // find_relevant_adrs searches. Examples and legacy names are reported
+      // separately rather than inflating the headline number (#116).
+      status.adrs = mdFiles.filter(isAdrFilename).length;
+      status.otherAdrDirFiles = mdFiles.length - status.adrs;
     }
 
     // Count reviews
     const reviewsPath = path.join(architecturePath, "reviews");
     if (await fs.pathExists(reviewsPath)) {
       const reviewFiles = await fs.readdir(reviewsPath);
-      status.reviews = reviewFiles.filter(f => f.endsWith('.md')).length;
+      // setup_architecture writes initial-system-analysis.md itself; it is not
+      // a review anyone conducted, so it doesn't count toward the total (#116).
+      status.reviews = reviewFiles
+        .filter(f => f.endsWith('.md') && f !== SETUP_ANALYSIS_FILE)
+        .length;
     }
 
     // Count members
@@ -1148,7 +1162,7 @@ The AI Software Architect framework has been configured with:
       content: [
         {
           type: "text",
-          text: `## Architecture Framework Status\n\n✅ **Framework Setup**: Complete\n${frameworkLine}\n📋 **ADRs Created**: ${status.adrs}\n🔍 **Reviews Conducted**: ${status.reviews}\n👥 **Team Members**: ${status.members}\n\n### Available Actions\n- Use \`create_adr\` to document architectural decisions\n- Use \`the architecture-review skill\` for comprehensive reviews\n- Use \`the specialist-review skill\` for focused specialist input\n- Use \`list_architecture_members\` to see team composition`,
+          text: `## Architecture Framework Status\n\n✅ **Framework Setup**: Complete\n${frameworkLine}\n📋 **ADRs Created**: ${status.adrs}${status.otherAdrDirFiles ? ` (plus ${status.otherAdrDirFiles} other .md file${status.otherAdrDirFiles === 1 ? '' : 's'} in decisions/adrs/ not counted: examples, legacy names such as 0001-slug.md, or notes. Rename an ADR to ADR-NNN-slug.md to count it; create_adr already skips any number those files use)` : ''}\n🔍 **Reviews Conducted**: ${status.reviews}\n👥 **Team Members**: ${status.members}\n\n### Available Actions\n- Use \`create_adr\` to document architectural decisions\n- Use \`the architecture-review skill\` for comprehensive reviews\n- Use \`the specialist-review skill\` for focused specialist input\n- Use \`list_architecture_members\` to see team composition`,
         },
       ],
     };
@@ -1749,6 +1763,13 @@ const { join } = path;
 // optional `affects:` globs against a file path. No embeddings.
 
 const ADR_FILE = /^ADR-(\d{3})-[a-z0-9-]+\.md$/;
+
+// The one definition of "an ADR file": ADR-NNN-kebab-slug.md. The validator,
+// the read index and get_architecture_status all use it, so the status count,
+// the searchable set and validate-adr agree on what counts (#116).
+function isAdrFilename(filename) {
+  return ADR_FILE.test(filename);
+}
 const ADR_REF = /^ADR-\d{3}$/;
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 const STOPWORDS = new Set([
@@ -1783,7 +1804,7 @@ function parseAdr(filename, content) {
 function loadAdrIndex(adrDir) {
   if (!existsSync(adrDir)) return [];
   return readdirSync(adrDir)
-    .filter(f => ADR_FILE.test(f))
+    .filter(isAdrFilename)
     .sort()
     .map(f => parseAdr(f, readFileSync(join(adrDir, f), 'utf8')))
     .filter(Boolean);

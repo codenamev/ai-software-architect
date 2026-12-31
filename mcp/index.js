@@ -640,6 +640,9 @@ export class ArchitectureServer {
   }
 
   async analyzeProject(projectPath) {
+    // fs.access, not fs.pathExists: it exists in both fs-extra and node:fs, so
+    // this keeps working when fs-extra goes away (#105).
+    const canAccess = (target) => fs.access(target).then(() => true, () => false);
     const analysis = {
       languages: [],
       frameworks: [],
@@ -683,7 +686,7 @@ export class ArchitectureServer {
         try { gemfile = await fs.readFile(path.join(projectPath, 'Gemfile'), 'utf8'); } catch { /* ignore */ }
         // readdir is not recursive, so config/application.rb needs its own
         // check; `files.includes('config/application.rb')` could never match (#114).
-        if (/gem\s+['"]rails['"]/.test(gemfile) || await fs.pathExists(path.join(projectPath, 'config', 'application.rb'))) {
+        if (/gem\s+['"]rails['"]/.test(gemfile) || await canAccess(path.join(projectPath, 'config', 'application.rb'))) {
           analysis.frameworks.push('Rails');
         }
       }
@@ -715,7 +718,7 @@ export class ArchitectureServer {
       // config at the project root. Matching any name containing "test" or
       // "spec" counted latest-notes.md or specification.md as a test suite (#114).
       analysis.hasTests = files.some((f) => TEST_DIRS.has(f) || TEST_CONFIG.test(f) || TEST_FILE.test(f)) ||
-                        await fs.pathExists(path.join(projectPath, 'src', 'test'));
+                        await canAccess(path.join(projectPath, 'src', 'test'));
       
       // Check for CI
       analysis.hasCI = await fs.pathExists(path.join(projectPath, '.github', 'workflows')) ||

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+#### Project detection reads one file per ecosystem, and projects can add their own (#114, ADR-017)
+`setup_architecture` now detects languages, frameworks and tests from data files in `mcp/ecosystems/`, one per ecosystem, instead of a chain of checks in `index.js`. A project can add or replace one with `.architecture/ecosystems/<name>.mjs`; setup accepts an `.architecture/` that holds only that directory. These files are JavaScript and setup runs them, so read them before running setup on a repo you don't trust. What changes in the report:
+- **Tests** are Yes, No or Unknown, judged by each ecosystem's own rules. Rust unit tests inside source files count, nested test files count, and names like `latest-notes.md` or `specification.md` no longer do. An ecosystem we don't cover says Unknown and gets no testing advice.
+- **Rails** is found from `config/application.rb` when the Gemfile doesn't name `rails`.
+- **Spring Boot** needs its group ID in `pom.xml`, and **Flask** needs `app.py` to import it. Before, any `pom.xml` or `app.py` was enough.
+- **Angular** is found from `@angular/core`, not only the old `angular` package.
+- **Package managers** are all listed in a mixed repo, not just the last one found.
+- An unreadable `package.json` no longer stops the rest of the analysis.
+
 ### Changed
 
 #### `setup_architecture` is tested from the real npm tarball (#103)

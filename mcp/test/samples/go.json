@@ -1,0 +1,37 @@
+[
+  {
+    "name": "test in a package",
+    "files": {
+      "go.mod": "module a\n",
+      "store/store_test.go": "package store\n"
+    },
+    "expect": {
+      "languages": [
+        "Go"
+      ],
+      "packageManagers": [
+        "go mod"
+      ],
+      "frameworks": [],
+      "hasTests": true
+    }
+  },
+  {
+    "name": "conftest.py means nothing in Go",
+    "files": {
+      "go.mod": "module a\n",
+      "main.go": "package main\n",
+      "conftest.py": ""
+    },
+    "expect": {
+      "languages": [
+        "Go"
+      ],
+      "packageManagers": [
+        "go mod"
+      ],
+      "frameworks": [],
+      "hasTests": false
+    }
+  }
+]

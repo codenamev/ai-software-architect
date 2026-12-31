@@ -1,0 +1,99 @@
+[
+  {
+    "name": "Next.js in TypeScript, nested test",
+    "files": {
+      "package.json": "{\"dependencies\": {\"next\": \"1\", \"react\": \"1\"}, \"devDependencies\": {\"typescript\": \"1\"}}",
+      "src/lib/a.test.ts": ""
+    },
+    "expect": {
+      "languages": [
+        "JavaScript",
+        "TypeScript"
+      ],
+      "packageManagers": [
+        "npm"
+      ],
+      "frameworks": [
+        "Next.js"
+      ],
+      "hasTests": true
+    }
+  },
+  {
+    "name": "React and Express, names that only look like tests",
+    "files": {
+      "package.json": "{\"dependencies\": {\"react\": \"1\", \"express\": \"1\"}}",
+      "latest-notes.md": "",
+      "specification.md": "",
+      "contest.js": "",
+      "inspector.js": ""
+    },
+    "expect": {
+      "languages": [
+        "JavaScript"
+      ],
+      "packageManagers": [
+        "npm"
+      ],
+      "frameworks": [
+        "React",
+        "Express"
+      ],
+      "hasTests": false
+    }
+  },
+  {
+    "name": "tests only inside node_modules do not count",
+    "files": {
+      "package.json": "{}",
+      "node_modules/x/a.test.js": ""
+    },
+    "expect": {
+      "languages": [
+        "JavaScript"
+      ],
+      "packageManagers": [
+        "npm"
+      ],
+      "frameworks": [],
+      "hasTests": false
+    }
+  },
+  {
+    "name": "Angular and Vue, runner config",
+    "files": {
+      "package.json": "{\"dependencies\": {\"@angular/core\": \"1\", \"vue\": \"1\"}}",
+      "vitest.config.mts": ""
+    },
+    "expect": {
+      "languages": [
+        "JavaScript"
+      ],
+      "packageManagers": [
+        "npm"
+      ],
+      "frameworks": [
+        "Vue",
+        "Angular"
+      ],
+      "hasTests": true
+    }
+  },
+  {
+    "name": "unreadable package.json is still JavaScript",
+    "files": {
+      "package.json": "{ nope",
+      "test/a.js": ""
+    },
+    "expect": {
+      "languages": [
+        "JavaScript"
+      ],
+      "packageManagers": [
+        "npm"
+      ],
+      "frameworks": [],
+      "hasTests": true
+    }
+  }
+]

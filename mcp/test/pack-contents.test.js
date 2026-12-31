@@ -24,10 +24,15 @@ import { fileURLToPath } from 'node:url';
 const MCP_DIR = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
-// Everything the published package needs: the entrypoint and its README.
+// Everything the published package needs: the entrypoint, project detection with
+// its ecosystem files (ADR-017), and the README.
 // package.json is always included by npm. There is no LICENSE in mcp/ (the
 // repo-level one is not packaged), so it is not listed here.
-const EXPECTED_FILES = ['README.md', 'index.js', 'package.json'];
+const EXPECTED_FILES = [
+  'README.md', 'index.js', 'package.json', 'detect.js',
+  'ecosystems/README.md', 'ecosystems/index.js',
+  ...['go', 'java', 'javascript', 'python', 'ruby', 'rust'].map((name) => `ecosystems/${name}.js`),
+];
 
 async function dryRunPack() {
   const { stdout } = await promisify(execFile)(

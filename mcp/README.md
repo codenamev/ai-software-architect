@@ -277,7 +277,10 @@ Sets up the AI Software Architect framework in your project with full customizat
 - `.architecture/reviews/initial-system-analysis.md` - Comprehensive initial assessment
 
 **MCP-Specific Features:**
-- Advanced project analysis (language/framework detection)
+- Project analysis: languages, frameworks, package managers, tests and CI
+  - Covers JavaScript/TypeScript, Ruby, Python, Java (Maven), Rust and Go, from manifests at the project root
+  - Tests are reported as Yes, No or Unknown. Unknown means we don't cover the ecosystem or couldn't finish looking
+  - Each ecosystem is one file: [ecosystems/README.md](ecosystems/README.md) lists the rules and shows how to add one, to the framework or only to your project
 - Automatic member customization based on tech stack
 - Initial architectural analysis from all team members
 
@@ -521,7 +524,7 @@ and pragmatic enforcement (Tier 2) are delivered by the plugin/Skills, not MCP
 - **Health Analysis**: Basic status counts only (no health scoring or recommendations)
 
 ### MCP-Specific Advantages
-- **Advanced Project Analysis**: Best-in-class language/framework detection
+- **Project Analysis**: Language, framework, test and CI detection, extendable per project
 - **Initial System Analysis**: Automatically created during setup
 - **Programmatic Access**: Can be called from scripts and automation
 - **Precise Control**: Exact parameters for each tool

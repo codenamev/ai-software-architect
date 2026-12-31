@@ -38,6 +38,8 @@ This repository contains the AI Software Architect framework itself. If you're c
 
 mcp/                  # MCP Server implementation
 ├── index.js         # Main MCP server code
+├── detect.js        # Project detection (ADR-017)
+├── ecosystems/      # One detection file per ecosystem
 ├── package.json     # Node.js dependencies
 └── README.md        # MCP server documentation
 ```

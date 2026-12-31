@@ -1,0 +1,60 @@
+[
+  {
+    "name": "Django, app tests in a subfolder",
+    "files": {
+      "requirements.txt": "django\n",
+      "manage.py": "",
+      "app.py": "from flask import Flask\n",
+      "shop/test_views.py": ""
+    },
+    "expect": {
+      "languages": [
+        "Python"
+      ],
+      "packageManagers": [
+        "pip"
+      ],
+      "frameworks": [
+        "Django"
+      ],
+      "hasTests": true
+    }
+  },
+  {
+    "name": "Flask, no tests",
+    "files": {
+      "pyproject.toml": "[project]\n",
+      "app.py": "from flask import Flask\n",
+      "attest.py": ""
+    },
+    "expect": {
+      "languages": [
+        "Python"
+      ],
+      "packageManagers": [
+        "pip"
+      ],
+      "frameworks": [
+        "Flask"
+      ],
+      "hasTests": false
+    }
+  },
+  {
+    "name": "app.py that is not Flask, pytest in pyproject.toml",
+    "files": {
+      "pyproject.toml": "[tool.pytest.ini_options]\n",
+      "app.py": "import fastapi\n"
+    },
+    "expect": {
+      "languages": [
+        "Python"
+      ],
+      "packageManagers": [
+        "pip"
+      ],
+      "frameworks": [],
+      "hasTests": true
+    }
+  }
+]

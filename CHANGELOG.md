@@ -18,6 +18,11 @@ The section setup appends to a project's `CLAUDE.md` had three sources with thre
 #### `get_implementation_guidance` prints the methodology name only (#112)
 The tool carried its own one-line description of each methodology (TDD, BDD, DDD, Test-Last, Exploratory), duplicating the comments above `methodology:` in `config.yml`, and the two had already drifted ("red-green-refactor cycle" against "red-green-refactor", two different DDD summaries). The dictionary is gone: the report still prints `**Primary Approach**: <methodology>`, and the descriptions live only in `config.yml`, where the user picks one. Adding a methodology now means editing one file. A custom methodology already got no description, so nothing about it changes.
 
+### Fixed
+
+#### `configure_pragmatic_mode` success text names only real settings and flows (#113)
+The message said the Pragmatic Enforcer would take part in "ADR creation (create_adr)" and in specialist reviews, but neither the `create_adr` MCP tool nor the `specialist-review` skill reads `pragmatic_mode`. It also told users to hand-edit "Thresholds" and "Review phases", two keys #157 removed because nothing read them. Next Steps now lists the flows that do read the setting (the `architecture-review`, `create-adr` and `pragmatic-guard` skills) and says the `create_adr` tool doesn't. The "How Pragmatic Mode Works" intro now says the tool only writes the setting, that the enforcer runs in the plugin's skills, and that the 1.5 ratio is the skills' fixed target rather than a config key. The edit list names the three keys that exist (`exemptions`, `triggers`, `behavior.track_deferrals`). New cases in `configure-pragmatic-mode.test.js` check every named key against the seeded config and every named skill against its `SKILL.md`.
+
 ### Removed
 
 #### `fs-extra` dependency from the MCP server (#105)

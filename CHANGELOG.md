@@ -15,7 +15,7 @@ Since `package.json` gained a `files` allowlist (#89), the denylist had no effec
 ### Fixed
 
 #### Plugin hooks did not start when the install path contains a space
-`hooks/hooks.json` left the plugin root outside quotes, so with a home directory like `/Users/Jane Doe` the shell split the path and `node` exited 1. Claude Code treats that as a non-blocking error, so edits went through with the protected-file guard, the ADR context and the ADR validation all off. The three commands now quote the path and use the plain `${CLAUDE_PLUGIN_ROOT}` placeholder instead of the `${CLAUDE_PLUGIN_ROOT:-.}` shell default. `tools/test/hooks-manifest.test.js` runs each command from a path with a space.
+`hooks/hooks.json` left the plugin root outside quotes, so with a home directory like `/Users/Jane Doe` the shell split the path and `node` exited 1. Claude Code treats that as a non-blocking error, so edits went through with the protected-file guard, the ADR context and the ADR validation all off. The three commands now quote the path and use the plain `${CLAUDE_PLUGIN_ROOT}` placeholder instead of the `${CLAUDE_PLUGIN_ROOT:-.}` shell default. If your path has a space, update the plugin to get the hooks back. `tools/test/hooks-manifest.test.js` runs each command from such a path.
 
 ## [1.7.0] - 2026-12-17
 

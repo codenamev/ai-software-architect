@@ -292,6 +292,46 @@ describe('writes never follow symlinks (#99)', () => {
     });
   }
 
+  it("setup keeps the project's own agents/*.md and names the ones it did not overwrite (#101)", async () => {
+    await withProject(async (project) => {
+      const agents = path.join(project, 'agents');
+      await mkdir(agents);
+      await writeFile(path.join(agents, 'security-specialist.md'), 'my own agent\n');
+      await writeFile(path.join(agents, 'unrelated.md'), 'not ours\n');
+      const result = await server.setupArchitecture({ projectPath: project });
+      const text = result.content[0].text;
+      assert.notStrictEqual(result.isError, true, text);
+      assert.strictEqual(await readFile(path.join(agents, 'security-specialist.md'), 'utf8'), 'my own agent\n', 'existing agent overwritten');
+      assert.strictEqual(await readFile(path.join(agents, 'unrelated.md'), 'utf8'), 'not ours\n');
+      assert.match(text, /Not overwritten, so these members have no generated subagent in agents\/: security-specialist\.md\. .*generate-subagents/);
+      const generated = (await readdir(agents)).filter((f) => !['security-specialist.md', 'unrelated.md'].includes(f));
+      const roster = (await readdir(path.join(REPO_ROOT, 'agents'))).filter((f) => f.endsWith('.md'));
+      assert.deepStrictEqual(generated.sort(), roster.filter((f) => f !== 'security-specialist.md').sort(), 'other subagents not generated');
+      assert.match(text, new RegExp(`${generated.length} written, 0 already present and identical, 1 kept because the project's own file differs \\(${roster.length} generated\\)`));
+
+      // An identical file is counted as present, not as kept.
+      const again = await tmp('asa-proj-');
+      try {
+        await mkdir(path.join(again, 'agents'));
+        await cp(path.join(agents, generated[0]), path.join(again, 'agents', generated[0]));
+        const second = (await server.setupArchitecture({ projectPath: again })).content[0].text;
+        assert.match(second, new RegExp(`${roster.length - 1} written, 1 already present and identical, 0 kept`));
+        assert.doesNotMatch(second, /Not overwritten/);
+      } finally {
+        await rm(again, { recursive: true, force: true });
+      }
+    });
+  });
+
+  it('setup reports a directory where a subagent file goes as not a file, not as a differing file (#101)', async () => {
+    await withProject(async (project) => {
+      await mkdir(path.join(project, 'agents', 'systems-architect.md'), { recursive: true });
+      const text = (await server.setupArchitecture({ projectPath: project })).content[0].text;
+      assert.match(text, /0 kept because the project's own file differs, 1 skipped because something other than a file is at the path \(systems-architect\.md\)/);
+      assert.match(text, /no generated subagent in agents\/: systems-architect\.md/);
+    });
+  });
+
   it('create_adr refuses a symlinked decisions/adrs and a symlinked superseded ADR', async () => {
     await withProject(async (project) => {
       await server.setupArchitecture({ projectPath: project });

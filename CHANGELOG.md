@@ -25,6 +25,11 @@ Since `package.json` gained a `files` allowlist (#89), the denylist had no effec
 #### `setup_architecture` no longer overwrites the project's own `agents/*.md` (#101)
 Setup copied `.coding-assistants/` additively but wrote the generated subagents into `agents/<id>.md` with a plain write, so a project that already had, say, its own `agents/security-specialist.md` lost it without a word. `agents/` now follows the same rule: an existing file is never overwritten. The report counts subagents as written, already present and identical, or kept because the project's own file differs (a directory at the path is reported separately, not as a difference), names every member left without a generated subagent, and points at `node tools/cli.js generate-subagents`, which writes them to `.claude/agents/` instead. The MCP README's **Creates** section now names all four places setup writes (`.architecture/`, `.coding-assistants/`, `agents/`, `CLAUDE.md`) and lists `agents/`.
 
+### Security
+
+#### MCP output labels repo-controlled YAML and keeps it to one line per value (#110)
+`list_architecture_members` and `get_implementation_guidance` copied values from `.architecture/members.yml` and `config.yml` straight into their results. Anyone who can commit to the repository writes those files, so a `perspective:` or `influences:` entry could start its own line as a heading, a `---` fence, or text dressed up as a message to the model. Each value now goes through `projectField`, which turns control characters and line breaks into spaces and cuts anything over 500 characters. The longest shipped field is 280 characters, so canonical content is unchanged. Under its heading, each result now carries a quoted line that names the source file and says to apply the entries as project guidance that doesn't override the user. The trust assumption is written up in `mcp/README.md` ("Project-file trust"), and both tools' Returns sections say what changed. Regression tests are in `mcp/test/project-data-framing.test.js`.
+
 ## [1.7.0] - 2026-12-17
 
 ### Added

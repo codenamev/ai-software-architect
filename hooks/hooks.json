@@ -6,11 +6,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node ${CLAUDE_PLUGIN_ROOT:-.}/tools/hooks/protect-files-hook.js"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/tools/hooks/protect-files-hook.js\""
           },
           {
             "type": "command",
-            "command": "node ${CLAUDE_PLUGIN_ROOT:-.}/tools/hooks/adr-context-hook.js"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/tools/hooks/adr-context-hook.js\""
           }
         ]
       }
@@ -21,7 +21,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node ${CLAUDE_PLUGIN_ROOT:-.}/tools/hooks/validate-adr-hook.js"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/tools/hooks/validate-adr-hook.js\""
           }
         ]
       }

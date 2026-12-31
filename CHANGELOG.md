@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### `mcp/.npmignore` (#104)
 Since `package.json` gained a `files` allowlist (#89), the denylist had no effect on what ships, but it still read like the place to add an exclusion. It is deleted, and `pack-contents.test.js` now fails if it comes back. `npm pack --dry-run` lists the same three files before and after, so tests, coverage and editor files stay out exactly as before. To keep a file out of the package, leave it out of `files`.
 
+### Fixed
+
+#### Plugin hooks did not start when the install path contains a space
+`hooks/hooks.json` left the plugin root outside quotes, so with a home directory like `/Users/Jane Doe` the shell split the path and `node` exited 1. Claude Code treats that as a non-blocking error, so edits went through with the protected-file guard, the ADR context and the ADR validation all off. The three commands now quote the path and use the plain `${CLAUDE_PLUGIN_ROOT}` placeholder instead of the `${CLAUDE_PLUGIN_ROOT:-.}` shell default. `tools/test/hooks-manifest.test.js` runs each command from a path with a space.
+
 ## [1.7.0] - 2026-12-17
 
 ### Added

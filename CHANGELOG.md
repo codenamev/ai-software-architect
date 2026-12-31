@@ -23,6 +23,12 @@ The tool carried its own one-line description of each methodology (TDD, BDD, DDD
 #### `configure_pragmatic_mode` success text names only real settings and flows (#113)
 The message said the Pragmatic Enforcer would take part in "ADR creation (create_adr)" and in specialist reviews, but neither the `create_adr` MCP tool nor the `specialist-review` skill reads `pragmatic_mode`. It also told users to hand-edit "Thresholds" and "Review phases", two keys #157 removed because nothing read them. Next Steps now lists the flows that do read the setting (the `architecture-review`, `create-adr` and `pragmatic-guard` skills) and says the `create_adr` tool doesn't. The "How Pragmatic Mode Works" intro now says the tool only writes the setting, that the enforcer runs in the plugin's skills, and that the 1.5 ratio is the skills' fixed target rather than a config key. The edit list names the three keys that exist (`exemptions`, `triggers`, `behavior.track_deferrals`). New cases in `configure-pragmatic-mode.test.js` check every named key against the seeded config and every named skill against its `SKILL.md`.
 
+#### `setup_architecture` no longer overwrites the project's own `agents/*.md` (#101)
+Setup copied `.coding-assistants/` additively but wrote the generated subagents into `agents/<id>.md` with a plain write, so a project that already had, say, its own `agents/security-specialist.md` lost it without a word. `agents/` now follows the same rule: an existing file is never overwritten. The report counts subagents as written, already present and identical, or kept because the project's own file differs (a directory at the path is reported separately, not as a difference), names every member left without a generated subagent, and points at `node tools/cli.js generate-subagents`, which writes them to `.claude/agents/` instead. The MCP README's **Creates** section now names all four places setup writes (`.architecture/`, `.coding-assistants/`, `agents/`, `CLAUDE.md`) and lists `agents/`.
+
+#### Plugin hooks did not start when the install path contains a space
+`hooks/hooks.json` left the plugin root outside quotes, so with a home directory like `/Users/Jane Doe` the shell split the path and `node` exited 1. Claude Code treats that as a non-blocking error, so edits went through with the protected-file guard, the ADR context and the ADR validation all off. The three commands now quote the path and use the plain `${CLAUDE_PLUGIN_ROOT}` placeholder instead of the `${CLAUDE_PLUGIN_ROOT:-.}` shell default. If your path has a space, update the plugin to get the hooks back. `tools/test/hooks-manifest.test.js` runs each command from such a path.
+
 ### Removed
 
 #### `fs-extra` dependency from the MCP server (#105)
@@ -31,18 +37,10 @@ The message said the Pragmatic Enforcer would take part in "ADR creation (create
 #### `mcp/.npmignore` (#104)
 Since `package.json` gained a `files` allowlist (#89), the denylist had no effect on what ships, but it still read like the place to add an exclusion. It is deleted, and `pack-contents.test.js` now fails if it comes back. `npm pack --dry-run` lists the same three files before and after, so tests, coverage and editor files stay out exactly as before. To keep a file out of the package, leave it out of `files`.
 
-### Fixed
-
-#### `setup_architecture` no longer overwrites the project's own `agents/*.md` (#101)
-Setup copied `.coding-assistants/` additively but wrote the generated subagents into `agents/<id>.md` with a plain write, so a project that already had, say, its own `agents/security-specialist.md` lost it without a word. `agents/` now follows the same rule: an existing file is never overwritten. The report counts subagents as written, already present and identical, or kept because the project's own file differs (a directory at the path is reported separately, not as a difference), names every member left without a generated subagent, and points at `node tools/cli.js generate-subagents`, which writes them to `.claude/agents/` instead. The MCP README's **Creates** section now names all four places setup writes (`.architecture/`, `.coding-assistants/`, `agents/`, `CLAUDE.md`) and lists `agents/`.
-
 ### Security
 
 #### MCP output labels repo-controlled YAML and keeps it to one line per value (#110)
 `list_architecture_members` and `get_implementation_guidance` copied values from `.architecture/members.yml` and `config.yml` straight into their results. Anyone who can commit to the repository writes those files, so a `perspective:` or `influences:` entry could start its own line as a heading, a `---` fence, or text dressed up as a message to the model. Each value now goes through `projectField`, which turns control characters and line breaks into spaces and cuts anything over 500 characters. The longest shipped field is 280 characters, so canonical content is unchanged. Under its heading, each result now carries a quoted line that names the source file and says to apply the entries as project guidance that doesn't override the user. The trust assumption is written up in `mcp/README.md` ("Project-file trust"), and both tools' Returns sections say what changed. Regression tests are in `mcp/test/project-data-framing.test.js`.
-
-#### Plugin hooks did not start when the install path contains a space
-`hooks/hooks.json` left the plugin root outside quotes, so with a home directory like `/Users/Jane Doe` the shell split the path and `node` exited 1. Claude Code treats that as a non-blocking error, so edits went through with the protected-file guard, the ADR context and the ADR validation all off. The three commands now quote the path and use the plain `${CLAUDE_PLUGIN_ROOT}` placeholder instead of the `${CLAUDE_PLUGIN_ROOT:-.}` shell default. If your path has a space, update the plugin to get the hooks back. `tools/test/hooks-manifest.test.js` runs each command from such a path.
 
 ## [1.7.0] - 2026-12-17
 

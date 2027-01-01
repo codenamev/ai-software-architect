@@ -26,8 +26,8 @@ Once set up, you'll have:
 
 ### 2. Gather Information
 Collect from `.architecture/`:
-- **ADRs**: Count files in `decisions/adrs/`, note recent ones, check statuses
-- **Reviews**: Count files in `reviews/`, categorize (version/feature/specialist/initial)
+- **ADRs**: Count files in `decisions/adrs/` named `ADR-NNN-slug.md` (the names `validate-adr` accepts), note recent ones, check statuses. Mention any other `.md` there (examples, legacy names such as `0001-slug.md`) separately; don't add them to the count. Renaming one to `ADR-NNN-slug.md` makes it count. New ADR numbers still skip any number those files use, so a gap in the sequence is expected
+- **Reviews**: Categorize every file in `reviews/` (version/feature/specialist/initial). The total counts all of them except `initial-system-analysis.md`, which setup writes: show it under initial, but leave it out of the review count
 - **Recalibration**: Count files in `recalibration/`, check progress docs
 - **Comparisons**: List files in `comparisons/`
 - **Team**: Count members in `members.yml`

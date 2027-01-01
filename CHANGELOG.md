@@ -20,6 +20,9 @@ The tool carried its own one-line description of each methodology (TDD, BDD, DDD
 
 ### Fixed
 
+#### One definition of an ADR file across status, search and validation (#116)
+`get_architecture_status` counted every `.md` in `decisions/adrs/` as an ADR and every `.md` in `reviews/` as a review. So `example-pragmatic-caching-layer.md` or a legacy `0001-slug.md` raised "ADRs Created", and the analysis that setup writes raised "Reviews Conducted". `tools/lib/adr-index.js` now exports `isAdrFilename()` (`ADR-NNN-kebab-slug.md`), mirrored into `mcp/index.js`. The validator, the read index and the status count all use it. Other `.md` files in the ADR folder are reported as a separate number, and `initial-system-analysis.md` isn't counted as a review. The `architecture-status` skill counts the same way. `create_adr` numbering still reads the wider set on purpose, so a number held by a legacy file is never reused.
+
 #### `configure_pragmatic_mode` success text names only real settings and flows (#113)
 The message said the Pragmatic Enforcer would take part in "ADR creation (create_adr)" and in specialist reviews, but neither the `create_adr` MCP tool nor the `specialist-review` skill reads `pragmatic_mode`. It also told users to hand-edit "Thresholds" and "Review phases", two keys #157 removed because nothing read them. Next Steps now lists the flows that do read the setting (the `architecture-review`, `create-adr` and `pragmatic-guard` skills) and says the `create_adr` tool doesn't. The "How Pragmatic Mode Works" intro now says the tool only writes the setting, that the enforcer runs in the plugin's skills, and that the 1.5 ratio is the skills' fixed target rather than a config key. The edit list names the three keys that exist (`exemptions`, `triggers`, `behavior.track_deferrals`). New cases in `configure-pragmatic-mode.test.js` check every named key against the seeded config and every named skill against its `SKILL.md`.
 

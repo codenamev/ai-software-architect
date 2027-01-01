@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import { validateAdr, validateSupersession } from '../lib/adr-validator.js';
+import { isAdrFilename } from '../lib/adr-index.js';
 
 const VALID_ADR = `# ADR-001: Use PostgreSQL
 
@@ -254,4 +255,16 @@ describe('validateSupersession', () => {
     ]);
     assert.strictEqual(errors.size, 0, JSON.stringify([...errors]));
   });
+});
+
+// #116: the validator and the read index share one filename predicate.
+
+describe('validator filename rule is isAdrFilename (#116)', () => {
+  const body = '---\nstatus: proposed\n---\n# ADR-001: T\n\n## Context\nc\n\n## Decision\nd\n\n## Consequences\nq\n';
+  for (const name of ['ADR-001-ok.md', 'ADR-1-short.md', '0001-legacy.md', 'ADR-001-Upper.md', 'adr-001-lower.md', 'ADR-001-ok.txt']) {
+    it(`agrees on ${name}`, () => {
+      const filenameError = validateAdr(name, body).errors.some((e) => e.startsWith('Invalid filename'));
+      assert.strictEqual(filenameError, !isAdrFilename(name));
+    });
+  }
 });

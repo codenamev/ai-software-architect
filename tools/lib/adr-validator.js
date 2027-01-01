@@ -1,4 +1,5 @@
-const FILENAME_PATTERN = /^ADR-\d{3}-[a-z0-9-]+\.md$/;
+import { isAdrFilename } from './adr-index.js';
+
 const EXAMPLE_PREFIX = 'example-';
 const BODY_SECTIONS = ['Context', 'Decision', 'Consequences'];
 const VALID_STATUSES = ['Draft', 'Proposed', 'Accepted', 'Implemented', 'Deprecated', 'Superseded'];
@@ -10,7 +11,7 @@ const FRONTMATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 export function validateAdr(filename, content) {
   const errors = [];
 
-  if (!filename.startsWith(EXAMPLE_PREFIX) && !FILENAME_PATTERN.test(filename)) {
+  if (!filename.startsWith(EXAMPLE_PREFIX) && !isAdrFilename(filename)) {
     errors.push(
       `Invalid filename "${filename}". Expected ADR-XXX-kebab-case-title.md (three digits, lowercase slug).`
     );

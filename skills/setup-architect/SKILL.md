@@ -97,6 +97,8 @@ mkdir -p .architecture/comparisons
 mkdir -p .architecture/agent_docs
 
 cp -r "$FRAMEWORK_ROOT/.architecture/templates" .architecture/templates
+# agent_docs/ is what the CLAUDE.md section (step 6) points at for commands.
+cp -R "$FRAMEWORK_ROOT/.architecture/agent_docs/." .architecture/agent_docs/
 cp "$FRAMEWORK_ROOT/.architecture/principles.md" .architecture/principles.md
 # members.yml is seeded, not copied: drops motivated_by refs to this framework's ADRs/issues.
 node "$TOOLS_CLI" seed-members "$FRAMEWORK_ROOT/.architecture/members.yml" .architecture/members.yml
@@ -156,10 +158,7 @@ These are defaults. Where the repo already shows a convention (service objects, 
 
 ### 6. Update CLAUDE.md Integration
 
-If `CLAUDE.md` exists in project root, append framework usage section:
-- Available commands
-- Where to find documentation
-- How to invoke skills
+If `CLAUDE.md` exists in project root, append the framework's short pointer section (where the records live, where the commands are documented). Copy it verbatim from the template; don't expand it into a command list, because `CLAUDE.md` loads on every turn.
 
 **Template**: [references/customization-guide.md § Update CLAUDE.md](references/customization-guide.md#update-claudemd-integration)
 

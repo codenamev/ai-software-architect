@@ -5,6 +5,8 @@
   "main": "index.js",
   "files": [
     "index.js",
+    "detect.js",
+    "ecosystems/",
     "README.md"
   ],
   "type": "module",

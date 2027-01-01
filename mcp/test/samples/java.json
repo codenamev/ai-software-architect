@@ -1,0 +1,38 @@
+[
+  {
+    "name": "Spring Boot with tests",
+    "files": {
+      "pom.xml": "<parent><groupId>org.springframework.boot</groupId></parent>",
+      "src/test/java/ATest.java": ""
+    },
+    "expect": {
+      "languages": [
+        "Java"
+      ],
+      "packageManagers": [
+        "maven"
+      ],
+      "frameworks": [
+        "Spring Boot"
+      ],
+      "hasTests": true
+    }
+  },
+  {
+    "name": "plain library, no tests",
+    "files": {
+      "pom.xml": "<project><groupId>com.example</groupId></project>",
+      "src/main/java/A.java": ""
+    },
+    "expect": {
+      "languages": [
+        "Java"
+      ],
+      "packageManagers": [
+        "maven"
+      ],
+      "frameworks": [],
+      "hasTests": false
+    }
+  }
+]

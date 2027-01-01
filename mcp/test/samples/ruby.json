@@ -1,0 +1,57 @@
+[
+  {
+    "name": "Rails from the Gemfile",
+    "files": {
+      "Gemfile": "source 'https://rubygems.org'\ngem 'rails', '~> 8.0'\n",
+      "test/a_test.rb": ""
+    },
+    "expect": {
+      "languages": [
+        "Ruby"
+      ],
+      "packageManagers": [
+        "bundler"
+      ],
+      "frameworks": [
+        "Rails"
+      ],
+      "hasTests": true
+    }
+  },
+  {
+    "name": "Rails from config/application.rb",
+    "files": {
+      "Gemfile": "gem 'railties'\n",
+      "config/application.rb": "module App; end\n",
+      "spec/a_spec.rb": ""
+    },
+    "expect": {
+      "languages": [
+        "Ruby"
+      ],
+      "packageManagers": [
+        "bundler"
+      ],
+      "frameworks": [
+        "Rails"
+      ],
+      "hasTests": true
+    }
+  },
+  {
+    "name": "plain Ruby, rails commented out",
+    "files": {
+      "Gemfile": "gem 'rack'\n# gem 'rails'\n"
+    },
+    "expect": {
+      "languages": [
+        "Ruby"
+      ],
+      "packageManagers": [
+        "bundler"
+      ],
+      "frameworks": [],
+      "hasTests": false
+    }
+  }
+]

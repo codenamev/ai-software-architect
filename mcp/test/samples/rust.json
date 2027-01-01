@@ -1,0 +1,54 @@
+[
+  {
+    "name": "unit tests inside the source",
+    "files": {
+      "Cargo.toml": "[package]\n",
+      "src/lib.rs": "pub fn a() {}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn b() {}\n}\n"
+    },
+    "expect": {
+      "languages": [
+        "Rust"
+      ],
+      "packageManagers": [
+        "cargo"
+      ],
+      "frameworks": [],
+      "hasTests": true
+    }
+  },
+  {
+    "name": "async tests in a workspace crate",
+    "files": {
+      "Cargo.toml": "[workspace]\n",
+      "crates/a/src/lib.rs": "#[tokio::test]\nasync fn b() {}\n"
+    },
+    "expect": {
+      "languages": [
+        "Rust"
+      ],
+      "packageManagers": [
+        "cargo"
+      ],
+      "frameworks": [],
+      "hasTests": true
+    }
+  },
+  {
+    "name": "no tests",
+    "files": {
+      "Cargo.toml": "[package]\n",
+      "src/main.rs": "// #[test] goes here one day\nfn main() {}\n",
+      "target/debug/x.rs": "#[test]\n"
+    },
+    "expect": {
+      "languages": [
+        "Rust"
+      ],
+      "packageManagers": [
+        "cargo"
+      ],
+      "frameworks": [],
+      "hasTests": false
+    }
+  }
+]

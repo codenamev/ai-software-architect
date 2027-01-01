@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { parseAdr, loadAdrIndex, findRelevantAdrs, globToRegExp, tokenize } from '../lib/adr-index.js';
+import { parseAdr, loadAdrIndex, findRelevantAdrs, globMatches, tokenize } from '../lib/adr-index.js';
 
 const REPO_ADRS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '.architecture', 'decisions', 'adrs');
 
@@ -123,13 +123,28 @@ describe('findRelevantAdrs', () => {
   });
 });
 
-describe('globToRegExp', () => {
+describe('globMatches', () => {
   it('lets ** span directories and keeps * within a segment', () => {
-    assert.ok(globToRegExp('db/**').test('db/migrate/001.rb'));
-    assert.ok(globToRegExp('**/*.md').test('README.md'));
-    assert.ok(globToRegExp('**/*.md').test('docs/a/b.md'));
-    assert.ok(!globToRegExp('src/*.js').test('src/lib/a.js'));
-    assert.ok(globToRegExp('src/?.js').test('src/a.js'));
+    assert.ok(globMatches('db/**', 'db/migrate/001.rb'));
+    assert.ok(globMatches('**/*.md', 'README.md'));
+    assert.ok(globMatches('**/*.md', 'docs/a/b.md'));
+    assert.ok(!globMatches('src/*.js', 'src/lib/a.js'));
+    assert.ok(globMatches('src/?.js', 'src/a.js'));
+  });
+
+  it('matches whole paths only, and takes everything but the wildcards literally', () => {
+    assert.ok(!globMatches('src', 'src/a.js'));
+    assert.ok(!globMatches('**/a.js', 'src/ba.js'));
+    assert.ok(!globMatches('src/?.js', 'src//.js'));
+    assert.ok(!globMatches('a.js', 'abjs'));
+    assert.ok(globMatches('app/(group)/[id]+.tsx', 'app/(group)/[id]+.tsx'));
+  });
+
+  it('picks one brace alternative, wildcards included', () => {
+    assert.ok(globMatches('src/{api,web}/**', 'src/web/a/b.js'));
+    assert.ok(!globMatches('src/{api,web}/**', 'src/cli/a.js'));
+    assert.ok(globMatches('{docs/**,*.md}', 'README.md'));
+    assert.ok(!globMatches('{docs/**,*.md}', 'lib/README.md'));
   });
 });
 

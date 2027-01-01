@@ -69,7 +69,7 @@ export function findRelevantAdrs(index, { query = '', filePath = '', limit = 5 }
     let score = 0;
 
     if (filePath && adr.affects) {
-      const glob = adr.affects.find(g => globToRegExp(g).test(normalizePath(filePath)));
+      const glob = adr.affects.find(g => globMatches(g, filePath));
       if (glob) {
         score += 10;
         reasons.push(`affects ${glob}`);
@@ -121,33 +121,53 @@ export function tokenize(text) {
 
 // Minimal glob: `**` spans directories, `*` and `?` stay within one segment,
 // `{a,b}` picks one alternative.
-export function globToRegExp(glob) {
-  let re = '';
-  const g = normalizePath(glob);
+//
+// Globs come from ADR files in the user's repository and run on every edit, so
+// they are not compiled to a RegExp: a dozen `*`s in one segment backtrack
+// exponentially and hang the hook. Each token instead maps the set of path
+// positions reached so far to the next set, so the cost is at most glob length
+// times path length.
+export function globMatches(glob, filePath) {
+  const path = normalizePath(filePath);
+  const start = new Array(path.length + 1).fill(false);
+  start[0] = true;
+  return advance(normalizePath(glob), path, start)[path.length];
+}
+
+// `from[p]` says the glob so far can match path.slice(0, p). Returns the same
+// for the glob so far plus `g`.
+function advance(g, path, from) {
   for (let i = 0; i < g.length; i++) {
     const c = g[i];
+    const to = new Array(from.length).fill(false);
     if (c === '*' && g[i + 1] === '*') {
-      i++;
-      if (g[i + 1] === '/') {
-        i++;
-        re += '(?:.*/)?';
-      } else {
-        re += '.*';
+      // `**/` is zero or more whole directories; a bare `**` is anything.
+      const dirs = g[i + 2] === '/';
+      i += dirs ? 2 : 1;
+      let reached = false;
+      for (let p = 0; p < to.length; p++) {
+        to[p] = from[p] || (reached && (!dirs || path[p - 1] === '/'));
+        reached = reached || from[p];
       }
     } else if (c === '*') {
-      re += '[^/]*';
-    } else if (c === '?') {
-      re += '[^/]';
+      for (let p = 0; p < to.length; p++) {
+        to[p] = from[p] || (p > 0 && to[p - 1] && path[p - 1] !== '/');
+      }
     } else if (c === '{' && g.indexOf('}', i) > i) {
       // {a,b} alternation, one level, no nesting.
       const close = g.indexOf('}', i);
-      re += `(?:${g.slice(i + 1, close).split(',').map(alt => globToRegExp(alt).source.slice(1, -1)).join('|')})`;
+      for (const alt of g.slice(i + 1, close).split(',')) {
+        advance(normalizePath(alt), path, from).forEach((hit, p) => { if (hit) to[p] = true; });
+      }
       i = close;
     } else {
-      re += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+      for (let p = 1; p < to.length; p++) {
+        to[p] = from[p - 1] && (c === '?' ? path[p - 1] !== '/' : path[p - 1] === c);
+      }
     }
+    from = to;
   }
-  return new RegExp(`^${re}$`);
+  return from;
 }
 
 function normalizePath(p) {

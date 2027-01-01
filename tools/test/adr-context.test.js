@@ -80,6 +80,31 @@ describe('adr-context-hook', () => {
     assert.match(out.hookSpecificOutput.additionalContext, /ADR-002: Models stay thin/);
   });
 
+  // Compiled to a RegExp, each of these globs backtracks for far longer than
+  // the timeout, and the hook runs before every Write and Edit.
+  it('answers promptly when an ADR carries a glob with many wildcards', () => {
+    const project = realpathSync(mkdtempSync(join(tmpdir(), 'adr-context-slow-')));
+    try {
+      const dir = join(project, '.architecture', 'decisions', 'adrs');
+      mkdirSync(dir, { recursive: true });
+      const stars = `src/**/${'*a'.repeat(20)}*b`;
+      const nested = `${'**/'.repeat(20)}x`;
+      writeFileSync(join(dir, 'ADR-001-stars.md'), adr('Stars', `status: accepted\naffects: [${stars}]\n`));
+      writeFileSync(join(dir, 'ADR-002-nested.md'), adr('Nested', `status: accepted\naffects: [${nested}]\n`));
+      writeFileSync(join(dir, 'ADR-003-plain.md'), adr('Plain', 'status: accepted\naffects: [src/**]\n'));
+      const file = join(project, 'src', ...'abcdefghijklmnopqrst', `${'a'.repeat(60)}.js`);
+      const res = spawnSync('node', [HOOK], {
+        input: JSON.stringify({ cwd: project, tool_input: { file_path: file } }), encoding: 'utf8', timeout: 10_000,
+      });
+      assert.strictEqual(res.status, 0, `hook did not finish: ${res.error?.code ?? res.signal}`);
+      const text = JSON.parse(res.stdout).hookSpecificOutput.additionalContext;
+      assert.match(text, /ADR-003: Plain/);
+      assert.doesNotMatch(text, /ADR-00[12]/);
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
   it('stays silent and exits 0 for ungoverned files, bad JSON, empty input, and missing paths', () => {
     for (const input of [
       { cwd: root, tool_input: { file_path: join(root, 'README.md') } },

@@ -51,6 +51,32 @@ This file contains cross-platform instructions.
       assert.strictEqual(result.total, 0);
     });
 
+    it('excludes every reference line, not just the first of a run', () => {
+      const line = '- Check the guide. Learn more in docs.';
+
+      const result = countInstructions([line, line, line].join('\n'));
+
+      assert.strictEqual(result.total, 0);
+    });
+
+    it('gives the same count when called twice', () => {
+      const content = '- Check the guide. Learn more in docs.';
+
+      assert.strictEqual(countInstructions(content).total, 0);
+      assert.strictEqual(countInstructions(content).total, 0);
+    });
+
+    it('does not mistake the end of a word for an informational verb', () => {
+      const content = `
+- Run this script first
+- Update the software dependencies
+      `;
+
+      const result = countInstructions(content);
+
+      assert.strictEqual(result.commands.length, 2);
+    });
+
     it('does not count headings', () => {
       const content = `
 ## Core Workflows

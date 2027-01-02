@@ -26,17 +26,20 @@ const PATTERNS = {
 };
 
 /**
- * Non-instruction patterns to filter out
+ * Non-instruction patterns to filter out.
+ *
+ * No /g here: these go through .test(), and a /g regex remembers where its last
+ * match ended, so one line's result would depend on the line before it.
  */
 const EXCLUSIONS = {
   // Informational sentences
-  informational: /(?:provides|contains|describes|explains|includes|is|was|are|were)\s/i,
+  informational: /\b(?:provides|contains|describes|explains|includes|is|was|are|were)\s/i,
 
   // Examples
-  examples: /(?:^|\n)\s*(?:Example|For example|e\.g\.|Such as):/gi,
+  examples: /(?:^|\n)\s*(?:Example|For example|e\.g\.|Such as):/i,
 
   // Human-only references
-  humanRefs: /(?:For more|See also|Additional|Reference|Learn more)/gi
+  humanRefs: /(?:For more|See also|Additional|Reference|Learn more)/i
 };
 
 /**
